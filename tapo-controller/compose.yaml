@@ -42,8 +42,8 @@ services:
       TAPO_DISCOVERY: "false"
       TAPO_SERVERS_FILE: /config/servers.json
       SSH_KNOWN_HOSTS: /ssh/known_hosts
-      WEB_USERNAME: ${CONF_WEB_USERNAME}
-      WEB_PASSWORD: ${CONF_WEB_PASSWORD}
+      WEB_USERNAME: ${CONF_WEB_USERNAME:?set CONF_WEB_USERNAME in .env}
+      WEB_PASSWORD: ${CONF_WEB_PASSWORD:?set CONF_WEB_PASSWORD in .env}
     network_mode: service:tailscale
     depends_on:
       tailscale:
