@@ -12,7 +12,6 @@ A collection of self-hosted services running via Docker Compose, configured with
 | **Mealie** | Recipe management | Recipe storage and meal planning |
 | **Paperless** | Document management | OCR and document organization |
 | **Beszel** | Server monitoring | System metrics and monitoring |
-| **Healthchecks** | Cron monitoring | Track scheduled job execution |
 | **Tapo Controller** | Smart plug control | TP-Link Tapo plugs over LAN, with graceful SSH shutdown for plugs powering a server |
 
 ## Quick Start
@@ -76,7 +75,6 @@ homeserver-docker-compose/
 ├── nc-aio/              # Nextcloud all-in-one
 ├── paperless/           # Document management
 ├── beszel/              # Server monitoring
-├── healthchecks/        # Cron job monitoring
 ├── tapo-controller/     # Tapo smart plug control (app source in its own repo)
 └── README.md
 ```
