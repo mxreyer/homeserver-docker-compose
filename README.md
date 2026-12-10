@@ -13,7 +13,6 @@ A collection of self-hosted services running via Docker Compose, configured with
 | **Paperless** | Document management | OCR and document organization |
 | **Beszel** | Server monitoring | System metrics and monitoring |
 | **Healthchecks** | Cron monitoring | Track scheduled job execution |
-| **Actual Helpers** | Budget utilities | Helper tools for Actual Budget |
 | **Tapo Controller** | Smart plug control | TP-Link Tapo plugs over LAN, with graceful SSH shutdown for plugs powering a server |
 
 ## Quick Start
@@ -78,7 +77,6 @@ homeserver-docker-compose/
 ├── paperless/           # Document management
 ├── beszel/              # Server monitoring
 ├── healthchecks/        # Cron job monitoring
-├── actual-helpers/      # Actual Budget helpers
 ├── tapo-controller/     # Tapo smart plug control (app source in its own repo)
 └── README.md
 ```
