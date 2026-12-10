@@ -176,6 +176,8 @@ services:
     image: caddy:latest
     environment:
       CDY_DOMAIN: ${CONF_DOMAIN_GPT}
+      CDY_AUTH_USER: ${CONF_GPT_AUTH_USER:?set CONF_GPT_AUTH_USER in .env}
+      CDY_AUTH_HASH: ${CONF_GPT_AUTH_HASH:?set CONF_GPT_AUTH_HASH in .env}
     volumes:
       - ./Caddyfile_gpt:/etc/caddy/Caddyfile
       - caddy_certs_gpt:/certs

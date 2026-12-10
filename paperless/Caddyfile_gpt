@@ -1,5 +1,10 @@
 # Serve upstream service over HTTPS (Service listens to HTTP, not HTTPS!)
 https://{$CDY_DOMAIN} {
+    # paperless-gpt has no login of its own but holds a Paperless API token,
+    # so require a password even for tailnet clients.
+    basic_auth {
+        {$CDY_AUTH_USER} {$CDY_AUTH_HASH}
+    }
     reverse_proxy paperless-gpt-1:8080 {
 	# tell the upstream that the original connection was HTTPS
         header_up x-forwarded-proto "https"
