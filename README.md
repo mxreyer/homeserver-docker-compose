@@ -11,7 +11,6 @@ A collection of self-hosted services running via Docker Compose, configured with
 | **Nextcloud AIO** | File sync & collaboration | All-in-one cloud storage, contacts, calendar |
 | **Mealie** | Recipe management | Recipe storage and meal planning |
 | **Paperless** | Document management | OCR and document organization |
-| **Ollama** | Local LLM inference | Run language models locally |
 | **Beszel** | Server monitoring | System metrics and monitoring |
 | **Healthchecks** | Cron monitoring | Track scheduled job execution |
 | **Actual Helpers** | Budget utilities | Helper tools for Actual Budget |
@@ -77,7 +76,6 @@ homeserver-docker-compose/
 ├── mealie/              # Recipe management
 ├── nc-aio/              # Nextcloud all-in-one
 ├── paperless/           # Document management
-├── ollama/              # Local LLM runtime
 ├── beszel/              # Server monitoring
 ├── healthchecks/        # Cron job monitoring
 ├── actual-helpers/      # Actual Budget helpers
