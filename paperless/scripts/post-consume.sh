@@ -1,6 +1,6 @@
 #!/bin/bash
 API="http://localhost:8000/api"
-TOKEN="45c94dcd19be8cc42e106313d6575dc3a6ccf1c6"
+TOKEN="{PAPERLESS_POST_CONSUME_TOKEN:?PAPERLESS_POST_CONSUME_TOKEN is not set}"
 AUTO_TAG_ID=12     # ID of paperless-gpt-auto (added to ALL documents)
 OCR_TAG_ID=13      # ID of the paperless-gpt OCR tag (scanned documents only)
 NATIVEPDF_TAG_ID=19 # ID of paperless-is-native-pdf (added to native pdf documents on import)

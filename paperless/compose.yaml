@@ -82,6 +82,7 @@ services:
       PAPERLESS_SECRET_KEY: $CONF_SECRET_KEY
       PAPERLESS_FILENAME_FORMAT: "{{correspondent}}/{{created}}-{{title}}"
       PAPERLESS_URL: https://${CONF_DOMAIN}
+      PAPERLESS_ALLOWED_HOSTS: ${CONF_DOMAIN},paperless-webserver-1
       PAPERLESS_TIME_ZONE: America/Los_Angeles
       PAPERLESS_OCR_LANGUAGE: eng+deu
       PAPERLESS_OCR_MODE: auto # native pdfs are not re-ocr'ed (already have embedded text), but scans are (no embedded text present).
@@ -107,7 +108,9 @@ services:
       #PAPERLESS_AI_LLM_MODEL: phi4-mini
       #PAPERLESS_AI_LLM_MODEL: "qwen3.5:9b"
       PAPERLESS_AI_LLM_ENDPOINT: ${CONF_OLLAMA_ENDPOINT} 
-      #PAPERLESS_AI_LLM_API_KEY: 
+      #PAPERLESS_AI_LLM_API_KEY:  
+      # Post consume script
+      PAPERLESS_POST_CONSUME_TOKEN: ${CONF_PAPERLESS_API_TOKEN}
     volumes:
       - data:/usr/src/paperless/data
       - media:/usr/src/paperless/media
