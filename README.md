@@ -61,13 +61,13 @@ Services use environment variables for configuration. Templates are provided for
 
 Key variables typically include:
 - `CONF_HOSTNAME` — Tailscale node name
-- `CONF_TS_KEY` — one-time Tailscale auth key, only needed the first time a service starts (see below)
+- `CONF_TS_KEY` — Tailscale OAuth client secret (`tskey-client-...`, `auth_keys` scope, limited to this service's tag); only needed the first time a service starts, then leave it empty (see below)
 - `CONF_TS_TAG` — Tailscale tags for access control
 - Service-specific credentials and URLs
 
 #### Tailscale auth keys
 
-Each service's Tailscale sidecar needs an auth key only for its first start. Create it in the Tailscale admin console as single-use (not reusable, not ephemeral), pre-approved, tagged with that service's tag, and expiring within a day. Put it in `CONF_TS_KEY`, run `docker compose up -d`, approve or sign the new node if Tailnet Lock is on, then **empty the value in `.env`** (keep the line) and run `docker compose up -d` again. The sidecars set `TS_AUTH_ONCE=true`, so they reuse the identity in their `state` folder and never need the key again. If a `state` folder is lost, generate a new key.
+Each sidecar's `CONF_TS_KEY` is a Tailscale OAuth client secret (`tskey-client-...`) with only the `auth_keys` scope, limited to that service's tag. It is needed only for the first start. Start the service, check the node appears, approve or sign it if Tailnet Lock is on, then **empty the value in `.env`** (keep the line) and run `docker compose up -d` again. The sidecars set `TS_AUTH_ONCE=true`, so they reuse the identity in their `state` folder. If a `state` folder is lost, put the secret back temporarily.
 
 ## Architecture
 
