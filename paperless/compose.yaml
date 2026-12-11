@@ -136,7 +136,7 @@ services:
     restart: unless-stopped
 
   tika:
-    image: docker.io/apache/tika:latest
+    image: docker.io/apache/tika:3.4.0.0 # v4 breaks docx imports
     networks:
       - backend
     restart: unless-stopped
