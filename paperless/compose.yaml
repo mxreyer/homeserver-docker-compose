@@ -48,8 +48,6 @@ services:
       - redisdata:/data
     networks:
       - backend
-    depends_on:
-      - tailscale
     restart: unless-stopped
 
   db:
@@ -62,8 +60,6 @@ services:
       POSTGRES_PASSWORD: $CONF_DBPASS
     networks:
       - backend
-    depends_on:
-      - tailscale
     restart: unless-stopped
 
   webserver:
@@ -137,16 +133,12 @@ services:
       - "--chromium-allow-list=file:///tmp/.*"
     networks:
       - backend
-    depends_on:
-      - tailscale
     restart: unless-stopped
 
   tika:
     image: docker.io/apache/tika:latest
     networks:
       - backend
-    depends_on:
-      - tailscale
     restart: unless-stopped
   
   tailscale-gpt:
