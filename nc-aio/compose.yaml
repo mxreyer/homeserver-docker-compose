@@ -6,6 +6,7 @@ services:
       - TS_USERSPACE=true
       - TS_HOSTNAME=${CONF_HOSTNAME}
       - TS_AUTH_KEY=${CONF_TS_KEY}
+      - TS_AUTH_ONCE=true
       - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG}
       - TS_STATE_DIR=/var/lib/tailscale
     volumes:
