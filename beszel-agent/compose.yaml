@@ -8,7 +8,7 @@ services:
       # monitor other disks / partitions by mounting a folder in /extra-filesystems
       # - /mnt/disk/.beszel:/extra-filesystems/sda1:ro
     environment:
-      LISTEN: ${CONF_LISTEN}
+      LISTEN: 127.0.0.1:${CONF_LISTEN}
       KEY: ${CONF_LOCAL_AGENT_KEY}
       TOKEN: ${CONF_LOCAL_AGENT_TOKEN} 
       HUB_URL: https://${CONF_DOMAIN} 
