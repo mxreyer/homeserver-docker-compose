@@ -47,7 +47,7 @@ services:
     volumes:
       - redisdata:/data
     networks:
-      - net
+      - backend
     depends_on:
       - tailscale
     restart: unless-stopped
@@ -61,7 +61,7 @@ services:
       POSTGRES_USER: paperless
       POSTGRES_PASSWORD: $CONF_DBPASS
     networks:
-      - net
+      - backend
     depends_on:
       - tailscale
     restart: unless-stopped
@@ -118,6 +118,7 @@ services:
       - ./scripts:/usr/src/paperless/scripts:ro
     networks:
       - net
+      - backend
     depends_on:
       - tailscale
       - db
@@ -135,7 +136,7 @@ services:
       - "--chromium-disable-javascript=true"
       - "--chromium-allow-list=file:///tmp/.*"
     networks:
-      - net
+      - backend
     depends_on:
       - tailscale
     restart: unless-stopped
@@ -143,7 +144,7 @@ services:
   tika:
     image: docker.io/apache/tika:latest
     networks:
-      - net
+      - backend
     depends_on:
       - tailscale
     restart: unless-stopped
@@ -272,3 +273,5 @@ volumes:
 
 networks:
   net:
+  backend:
+    internal: true
