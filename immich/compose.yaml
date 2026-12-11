@@ -22,6 +22,7 @@ services:
       - no-new-privileges:true
     networks:
       - net
+      - backend # needs this because immich-server shares tailscale's network
     healthcheck:
       test: tailscale status --peers=false --json | grep 'Online.*true'
       start_period: 3s
@@ -65,7 +66,7 @@ services:
     env_file:
       - .env
     networks:
-      - net
+      - net # needs to download models from the internet, can't be on backend network
     healthcheck:
       disable: false
     restart: unless-stopped
@@ -73,7 +74,7 @@ services:
   redis:
     image: docker.io/valkey/valkey:8-bookworm@sha256:fea8b3e67b15729d4bb70589eb03367bab9ad1ee89c876f54327fc7c6e618571
     networks:
-      - net
+      - backend
     healthcheck:
       test: redis-cli ping || exit 1
     restart: unless-stopped
@@ -92,7 +93,7 @@ services:
       # DB_STORAGE_TYPE: 'HDD'
     shm_size: 128mb
     networks:
-      - net
+      - backend
     restart: unless-stopped
 
 volumes:
@@ -102,3 +103,5 @@ volumes:
 
 networks:
   net:
+  backend:
+    internal: true
