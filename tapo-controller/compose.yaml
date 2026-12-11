@@ -3,7 +3,7 @@ services:
   tailscale:
     image: tailscale/tailscale:latest
     environment:
-      - TS_USERSPACE=true
+      - TS_USERSPACE=false
       - TS_HOSTNAME=${CONF_HOSTNAME}
       - TS_AUTH_KEY=${CONF_TS_KEY}
       - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG}
@@ -14,6 +14,10 @@ services:
       - ./tailscale/config:/config # for the serve.json config file
     security_opt:
       - no-new-privileges:true
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - net_admin
     networks:
       - net
     healthcheck:
