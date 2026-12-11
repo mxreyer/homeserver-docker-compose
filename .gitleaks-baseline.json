@@ -1,0 +1,23 @@
+[
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 3,
+  "EndLine": 3,
+  "StartColumn": 2,
+  "EndColumn": 49,
+  "Match": "TOKEN=\"REDACTED\"",
+  "Secret": "REDACTED",
+  "File": "paperless/scripts/post-consume.sh",
+  "SymlinkFile": "",
+  "Commit": "c8337d8e60a2845d64bb7ca89875e13c7c1ef933",
+  "Link": "https://github.com/mxreyer/homeserver-docker-compose/blob/c8337d8e60a2845d64bb7ca89875e13c7c1ef933/paperless/scripts/post-consume.sh#L3",
+  "Entropy": 3.6653116,
+  "Author": "mxreyer",
+  "Email": "236478497+mxreyer@users.noreply.github.com",
+  "Date": "2026-10-26T22:25:08Z",
+  "Message": "move consume script into this repo",
+  "Tags": [],
+  "Fingerprint": "c8337d8e60a2845d64bb7ca89875e13c7c1ef933:paperless/scripts/post-consume.sh:generic-api-key:3"
+ }
+]

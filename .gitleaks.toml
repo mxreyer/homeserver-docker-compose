@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "tailscale-key"
+description = "Tailscale auth or API key"
+regex = '''tskey-(auth|api|client)-[A-Za-z0-9]+(-[A-Za-z0-9]+)?'''
