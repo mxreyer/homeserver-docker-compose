@@ -7,6 +7,7 @@ services:
   tailscale:
     image: tailscale/tailscale:latest
     environment:
+      - TS_USERSPACE=true
       - TS_HOSTNAME=${CONF_HOSTNAME}
       - TS_AUTH_KEY=${CONF_TS_KEY}
       - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG}
@@ -14,10 +15,8 @@ services:
     volumes:
       - ../../docker-binds/paperless/tailscale/state:/var/lib/tailscale
       - tailscale_sock:/tmp # for caddy access to tailscale.sock
-    devices:
-      - /dev/net/tun:/dev/net/tun
-    cap_add:
-      - net_admin
+    security_opt:
+      - no-new-privileges:true
     networks:
       - net
     healthcheck:
@@ -152,6 +151,7 @@ services:
   tailscale-gpt:
     image: tailscale/tailscale:latest
     environment:
+      - TS_USERSPACE=true
       - TS_HOSTNAME=${CONF_HOSTNAME_GPT}
       - TS_AUTH_KEY=${CONF_TS_KEY_GPT}
       - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG_GPT}
@@ -159,10 +159,8 @@ services:
     volumes:
       - ../../docker-binds/paperless/tailscale_gpt/state:/var/lib/tailscale
       - tailscale_sock_gpt:/tmp # for caddy access to tailscale.sock
-    devices:
-      - /dev/net/tun:/dev/net/tun
-    cap_add:
-      - net_admin
+    security_opt:
+      - no-new-privileges:true
     networks:
       - net
     healthcheck:
