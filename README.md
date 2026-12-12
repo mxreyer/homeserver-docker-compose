@@ -61,13 +61,24 @@ Services use environment variables for configuration. Templates are provided for
 
 Key variables typically include:
 - `CONF_HOSTNAME` — Tailscale node name
-- `CONF_TS_KEY` — Tailscale OAuth client secret (`tskey-client-...`, `auth_keys` scope, limited to this service's tag); only needed the first time a service starts, then leave it empty (see below)
+- `CONF_TS_KEY` — Tailscale OAuth client secret with `?ephemeral=false&preauthorized=true` appended (`tskey-client-...?ephemeral=false&preauthorized=true`, `auth_keys` scope, limited to this service's tag). Only needed the first time a service starts, or to re-register a deleted node; leave it empty otherwise (see below)
 - `CONF_TS_TAG` — Tailscale tags for access control
 - Service-specific credentials and URLs
 
-#### Tailscale auth keys
+## Tailscale auth keys
 
-Each sidecar's `CONF_TS_KEY` is a Tailscale OAuth client secret (`tskey-client-...`) with only the `auth_keys` scope, limited to that service's tag. It is needed only for the first start. Start the service, check the node appears, approve or sign it if Tailnet Lock is on, then **empty the value in `.env`** (keep the line) and run `docker compose up -d` again. The sidecars set `TS_AUTH_ONCE=true`, so they reuse the identity in their `state` folder. If a `state` folder is lost, put the secret back temporarily.
+Each sidecar's `CONF_TS_KEY` is a Tailscale OAuth client secret (`tskey-client-...`) with only the `auth_keys` scope, limited to that service's tag. Always append `?ephemeral=false&preauthorized=true`. Without it the node is ephemeral: Tailscale deletes it after it has been offline for a while, and when the container starts again it has no identity left to log in with.
+
+First start:
+
+1. Put the secret, with the suffix, in `.env` and run `docker compose up -d`.
+2. Check that the node appears in the admin console and has no "Ephemeral" badge.
+3. If Tailnet Lock is on, sign the node: `tailscale lock sign nodekey:<key from tailscale lock status>`.
+4. Empty the value in `.env` (keep the line) and run `docker compose up -d` again.
+
+The sidecars set `TS_AUTH_ONCE=true`, so they reuse the identity in their `state` folder and do not log in again on every start.
+
+If a service shows "logged out" (the node was deleted, or a `state` folder was lost): put the secret back temporarily, run `docker compose up -d`, sign the node again if Tailnet Lock lists it as locked out, then empty the value again. If a `state` folder is lost, a fresh node is created, so remove the stale one in the admin console first.
 
 ## Architecture
 
