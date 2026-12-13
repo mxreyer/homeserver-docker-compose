@@ -13,6 +13,12 @@ services:
       - TS_AUTH_ONCE=true
       - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG}
       - TS_STATE_DIR=/var/lib/tailscale
+      # Outbound HTTP(S) proxy for this app. Requests to tailnet names (for example
+      # https://ol250.<tailnet>.ts.net) reach the destination as this sidecar's own tag,
+      # not through the Docker host, whose route to tailscale0 is blocked by the DOCKER-USER
+      # rule. Every container on this network can use the proxy, so keep the network private
+      # to the app.
+      - TS_OUTBOUND_HTTP_PROXY_LISTEN=:1055
     volumes:
       - ../../docker-binds/paperless/tailscale/state:/var/lib/tailscale
       - tailscale_sock:/tmp # for caddy access to tailscale.sock
@@ -63,6 +69,32 @@ services:
       - backend
     restart: unless-stopped
 
+  # Lets Paperless reach Ollama over the tailnet as this stack's own tag (tag:paperless).
+  # Paperless's AI client resolves the endpoint name itself, connects straight to the address,
+  # and ignores HTTP_PROXY/HTTPS_PROXY, and the name of a tailnet host cannot be resolved here.
+  # So this container takes over the Ollama hostname on the private "llm" network (only the
+  # webserver is on it) and passes each connection through the tailscale sidecar's HTTP proxy
+  # (port 1055) to the real host. TLS is end-to-end: the certificate still belongs to the
+  # real host, and this container cannot read the traffic. If the Ollama hostname or the
+  # sidecar proxy port changes, update both the alias and the PROXY: target below.
+  ollama-fwd:
+    image: alpine/socat:1.8.0.3      # check the current tag and pin it
+    command:
+      - "TCP-LISTEN:443,fork,reuseaddr"
+      - "PROXY:tailscale:ol250.sunfish-garibaldi.ts.net:443,proxyport=1055"
+    networks:
+      net: {}                        # reaches the sidecar's proxy
+      llm:
+        aliases:
+          - ol250.sunfish-garibaldi.ts.net
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    depends_on:
+      tailscale:
+        condition: service_healthy
+    restart: unless-stopped
+
   webserver:
     image: ghcr.io/paperless-ngx/paperless-ngx:latest
     #env_file: webserver.env
@@ -107,6 +139,13 @@ services:
       #PAPERLESS_AI_LLM_API_KEY:  
       # Post consume script
       PAPERLESS_POST_CONSUME_TOKEN: ${CONF_PAPERLESS_API_TOKEN}
+      
+      # Paperless refuses AI endpoints that resolve to a non-public address (this includes the
+      # tailnet range 100.64.0.0/10 and Docker's private ranges). Our endpoint resolves to the
+      # ollama-fwd container below, which is a private address, so this must be "true".
+      # It relaxes the check only for the AI endpoint, which only an admin can set.
+      PAPERLESS_AI_LLM_ALLOW_INTERNAL_ENDPOINTS: "true"
+
     volumes:
       - data:/usr/src/paperless/data
       - media:/usr/src/paperless/media
@@ -116,6 +155,8 @@ services:
     networks:
       - net
       - backend
+      - api
+      - llm
     depends_on:
       - tailscale
       - db
@@ -151,6 +192,12 @@ services:
       - TS_AUTH_ONCE=true
       - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG_GPT}
       - TS_STATE_DIR=/var/lib/tailscale
+      # Outbound HTTP(S) proxy for this app. Requests to tailnet names (for example
+      # https://ol250.<tailnet>.ts.net) reach the destination as this sidecar's own tag,
+      # not through the Docker host, whose route to tailscale0 is blocked by the DOCKER-USER
+      # rule. Every container on this network can use the proxy, so keep the network private
+      # to the app.
+      - TS_OUTBOUND_HTTP_PROXY_LISTEN=:1055
     volumes:
       - ../../docker-binds/paperless/tailscale_gpt/state:/var/lib/tailscale
       - tailscale_sock_gpt:/tmp # for caddy access to tailscale.sock
@@ -158,6 +205,7 @@ services:
       - no-new-privileges:true
     networks:
       - net
+      - net_gpt
     healthcheck:
       test: tailscale status --peers=false --json | grep 'Online.*true'
       start_period: 3s
@@ -235,6 +283,18 @@ services:
       OCR_LIMIT_PAGES: "0" # Optional, default: 5. Set to 0 for no limit.
       OCR_MAX_RETRIES: "3" # Optional, default: 3. Failed OCR attempts per document before it is fail-tagged and removed from the queue. Set to 0 to retry forever.
       LOG_LEVEL: "info" # Optional: debug, warn, error
+
+      # Send this app's HTTP(S) requests through its own tailscale sidecar (not
+      # the docker host), so tailnet hosts see this app's tag. This applies to
+      # ALL of the app's requests, including ones to the internet, which the
+      # sidecar forwards directly. NO_PROXY lists what must bypass it:
+      # localhost and every compose service this app reaches by name. If you
+      # add a service the app talks to, add its name here, or those calls will
+      # fail.
+      HTTPS_PROXY: http://tailscale-gpt:1055
+      HTTP_PROXY: http://tailscale-gpt:1055
+      NO_PROXY: localhost,127.0.0.1,paperless-webserver-1,webserver
+
     volumes:
       - ../../docker-binds/paperless-gpt/prompts:/app/prompts # Mount the prompts directory
       - ../../docker-binds/paperless-gpt/config:/app/config # Mount the config directory
@@ -242,7 +302,8 @@ services:
       #- ./hocr:/app/hocr # Only if CREATE_LOCAL_HOCR is true
       #- ./pdf:/app/pdf # Only if CREATE_LOCAL_PDF is true
     networks:
-      - net
+      - net_gpt
+      - api
     deploy:
       resources:
         reservations:
@@ -267,5 +328,10 @@ volumes:
 
 networks:
   net:
+  net_gpt:
   backend:
+    internal: true
+  api:
+    internal: true
+  llm:
     internal: true

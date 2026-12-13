@@ -15,7 +15,14 @@ services:
     security_opt:
       - no-new-privileges:true
     networks:
-      - nextcloud-aio
+      nextcloud-aio:
+        aliases:
+          # Containers on this network (Collabora, Nextcloud) call Nextcloud by its
+          # public tailnet name. With this alias, Docker's DNS resolves that name to
+          # this sidecar (where Caddy listens) instead of the tailnet address, so
+          # the traffic stays inside Docker. It never goes out through the host's
+          # tailscale0, which the DOCKER-USER rule blocks.
+          - ${CONF_DOMAIN}
     healthcheck:
       test: tailscale status --peers=false --json | grep 'Online.*true'
       start_period: 3s

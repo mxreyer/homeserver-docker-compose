@@ -158,6 +158,59 @@ Configure per-service in:
 - `tailscale/config/serve.json` — Access rules
 - `.env` — Tailscale credentials
 
+## Containers and the host's tailnet identity
+
+A container on a Docker bridge network can reach other tailnet machines through the host's own Tailscale connection. Tailscale sees that traffic as coming from the host, so a compromised container would inherit everything the host is allowed to reach. Each service therefore gets its own Tailscale sidecar, and the host blocks containers from using its tailnet connection.
+
+### One-time setup per Docker host
+
+Docker forgets `DOCKER-USER` rules on restart, so a small systemd unit re-adds them after Docker starts. Create `/etc/systemd/system/docker-no-tailnet.service`:
+
+```ini
+[Unit]
+Description=Block Docker containers from the host's tailnet connection
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/sbin/iptables -D DOCKER-USER -o tailscale0 -j DROP
+ExecStart=-/usr/sbin/iptables -D DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+ExecStart=/usr/sbin/iptables -I DOCKER-USER 1 -o tailscale0 -j DROP
+ExecStart=/usr/sbin/iptables -I DOCKER-USER 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+ExecStop=-/usr/sbin/iptables -D DOCKER-USER -o tailscale0 -j DROP
+ExecStop=-/usr/sbin/iptables -D DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then run `sudo systemctl daemon-reload && sudo systemctl enable --now docker-no-tailnet.service`.
+
+Check it: `sudo iptables -L DOCKER-USER -n -v --line-numbers` shows the ESTABLISHED,RELATED `ACCEPT` as rule 1 and the `DROP` with `out tailscale0` as rule 2. After a reboot, `docker run --rm busybox nc -w3 -zv <another tailnet IP> 22` must time out.
+
+### What this changes for services
+
+An app that needs a tailnet service must reach it through its own sidecar, so the traffic leaves under the app's tag and only that tag's grants apply.
+
+- **Apps that honour proxy settings:** set `TS_OUTBOUND_HTTP_PROXY_LISTEN=:1055` on the sidecar and point the app's `HTTPS_PROXY` at `http://<sidecar>:1055`. Add the other containers it talks to (for example its own webserver) to `NO_PROXY`.
+- **Apps that ignore proxy settings** (Paperless-ngx resolves the hostname itself and rejects tailnet addresses): add a forwarder container (`alpine/socat`) that connects through the sidecar's proxy, attach it to a private `internal: true` network with the tailnet name as an alias, and set `PAPERLESS_AI_LLM_ALLOW_INTERNAL_ENDPOINTS=true`.
+- **Apps that call their own public tailnet name** (Nextcloud AIO: Collabora calls Nextcloud): give the sidecar that name as a network alias on the shared network, so Docker's DNS resolves it to the sidecar and the traffic stays inside Docker:
+
+  ```yaml
+  tailscale:
+    networks:
+      nextcloud-aio:
+        aliases:
+          - ${CONF_DOMAIN}
+  ```
+
+  Caddy must listen on all interfaces (no `bind` line in the Caddyfile).
+
+Host-network containers (such as the Beszel agents) use the host's identity directly and are not affected.
+
 ## Selective Clone
 
 Use git's sparse checkout feature:
