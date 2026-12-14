@@ -164,7 +164,7 @@ A container on a Docker bridge network can reach other tailnet machines through 
 
 Both blocks are rules in Docker's `DOCKER-USER` chain. Docker forgets them on restart, so each is re-added by a small systemd unit after Docker starts. Set both up on every host that runs Docker containers.
 
-On Fedora, install `iptables-nft` if it is missing and check that `sudo iptables -L DOCKER-USER -n` finds the chain before enabling either unit. k3s pods are not covered by these rules.
+On Fedora, install `iptables-nft` if it is missing and check that `sudo iptables -L DOCKER-USER -n` finds the chain before enabling either unit.
 
 ### 1. Block the host's tailnet connection
 
