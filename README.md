@@ -158,13 +158,17 @@ Configure per-service in:
 - `tailscale/config/serve.json` — Access rules
 - `.env` — Tailscale credentials
 
-## Containers and the host's tailnet identity
+## Containers and the host's network access
 
-A container on a Docker bridge network can reach other tailnet machines through the host's own Tailscale connection. Tailscale sees that traffic as coming from the host, so a compromised container would inherit everything the host is allowed to reach. Each service therefore gets its own Tailscale sidecar, and the host blocks containers from using its tailnet connection.
+A container on a Docker bridge network can reach other tailnet machines through the host's own Tailscale connection, and it can reach anything on the home LAN. Tailscale sees the first kind of traffic as coming from the host, so a compromised container would inherit everything the host is allowed to reach. Each service therefore gets its own Tailscale sidecar, and the host blocks containers from using its tailnet connection or reaching the LAN.
 
-### One-time setup per Docker host
+Both blocks are rules in Docker's `DOCKER-USER` chain. Docker forgets them on restart, so each is re-added by a small systemd unit after Docker starts. Set both up on every host that runs Docker containers.
 
-Docker forgets `DOCKER-USER` rules on restart, so a small systemd unit re-adds them after Docker starts. Create `/etc/systemd/system/docker-no-tailnet.service`:
+On Fedora, install `iptables-nft` if it is missing and check that `sudo iptables -L DOCKER-USER -n` finds the chain before enabling either unit. k3s pods are not covered by these rules.
+
+### 1. Block the host's tailnet connection
+
+Create `/etc/systemd/system/docker-no-tailnet.service`:
 
 ```ini
 [Unit]
@@ -189,7 +193,41 @@ WantedBy=multi-user.target
 
 Then run `sudo systemctl daemon-reload && sudo systemctl enable --now docker-no-tailnet.service`.
 
-Check it: `sudo iptables -L DOCKER-USER -n -v --line-numbers` shows the ESTABLISHED,RELATED `ACCEPT` as rule 1 and the `DROP` with `out tailscale0` as rule 2. After a reboot, `docker run --rm busybox nc -w3 -zv <another tailnet IP> 22` must time out.
+Check it: `sudo iptables -L DOCKER-USER -n -v --line-numbers` shows the ESTABLISHED,RELATED `ACCEPT` as rule 1 and a `DROP` with `out tailscale0` (rule 2, or rule 3 once the LAN unit below is installed).
+
+To test, pick a tailnet address that the host itself is allowed to reach and confirm `nc -w3 -zv <IP> <port>` says `open` from the host. The same command through `docker run --rm busybox` must then time out, also after a reboot. If it times out on the host too, the test proves nothing.
+
+### 2. Keep containers off the home LAN
+
+A second unit drops forwarded container traffic to the LAN. Replies to LAN clients of published ports still work, because the first rule accepts established traffic. It depends on the first unit, because it inserts its rule at position 2. Create `/etc/systemd/system/docker-no-lan.service`:
+
+```ini
+[Unit]
+Description=Block Docker containers from the home LAN
+After=docker.service docker-no-tailnet.service
+Requires=docker.service docker-no-tailnet.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/sbin/iptables -D DOCKER-USER -d 192.168.1.0/24 -j DROP
+ExecStart=/usr/sbin/iptables -I DOCKER-USER 2 -d 192.168.1.0/24 -j DROP
+# Exemption for one container network (fixed subnet), placed before the DROP:
+# ExecStart=-/usr/sbin/iptables -D DOCKER-USER -s 172.30.0.0/24 -d 192.168.1.0/24 -j ACCEPT
+# ExecStart=/usr/sbin/iptables -I DOCKER-USER 2 -s 172.30.0.0/24 -d 192.168.1.0/24 -j ACCEPT
+# ExecStop=-/usr/sbin/iptables -D DOCKER-USER -s 172.30.0.0/24 -d 192.168.1.0/24 -j ACCEPT
+ExecStop=-/usr/sbin/iptables -D DOCKER-USER -d 192.168.1.0/24 -j DROP
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then run `sudo systemctl daemon-reload && sudo systemctl enable --now docker-no-lan.service`.
+
+`sudo iptables -L DOCKER-USER -n -v --line-numbers` must show ACCEPT established first, then any exemptions, before the DROP to `192.168.1.0/24`. The order of the two DROPs does not matter. `docker run --rm busybox nc -w3 -zv 192.168.1.1 80` must time out.
+
+A container that legitimately needs the LAN gets a fixed subnet in its compose network (`ipam: config: - subnet: 172.30.0.0/24`) and the three exemption lines uncommented with that subnet. Traffic to the host's own LAN address is decided by the host firewall, not by this rule.
 
 ### What this changes for services
 
@@ -208,8 +246,9 @@ An app that needs a tailnet service must reach it through its own sidecar, so th
   ```
 
   Caddy must listen on all interfaces (no `bind` line in the Caddyfile).
+- **Backends that need no network:** put databases, caches and workers on an `internal: true` network, and attach only the app to both a front network and the internal one. An internal network has no route to the internet, the LAN or the tailnet, and a container only on it cannot publish ports.
 
-Host-network containers (such as the Beszel agents) use the host's identity directly and are not affected.
+Host-network containers (such as the Beszel agents) use the host's identity directly and are affected by neither block.
 
 ## Selective Clone
 
