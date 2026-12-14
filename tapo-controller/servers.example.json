@@ -1,5 +1,6 @@
 {
   "192.168.1.50": {
+    "_comment": "Plug IPs must also be listed in Environment=TAPO_PLUGS in /etc/systemd/system/docker-no-lan.service on this host, or the container cannot reach the plug.",
     "ssh_host": "192.168.1.20",
     "ssh_user": "max",
     "ssh_port": 22,
