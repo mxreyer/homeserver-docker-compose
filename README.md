@@ -7,7 +7,7 @@ A collection of self-hosted services running via Docker Compose, configured with
 | Service | Purpose | Details |
 |---------|---------|---------|
 | **Actual Budget** | Personal finance management | Budget tracking and account management |
-| **Immich** | Photo/video backup | Self-hosted photo library with ML features |
+| **Immich** | Photo/video backup | Self-hosted photo library with ML features. Share links are public via Tailscale Funnel ([setup and threat model](immich/README.md)) |
 | **Nextcloud AIO** | File sync & collaboration | All-in-one cloud storage, contacts, calendar |
 | **Mealie** | Recipe management | Recipe storage and meal planning |
 | **Paperless** | Document management | OCR and document organization |
@@ -150,7 +150,7 @@ Services store data in `../../docker-binds/<service>/` (outside this repo) to:
 ## Tailscale Integration
 
 Most services use Tailscale for secure, private access:
-- No exposed ports to public internet
+- No exposed ports to public internet. The one exception is Immich's share links, served by a separate proxy through Tailscale Funnel (see [immich/README.md](immich/README.md))
 - End-to-end encryption
 - Easy remote access from any device
 

@@ -1,0 +1,9 @@
+{
+  "ipp": {
+    "allowDownload": 2,
+    "maxDownloadQuality": "preview",
+    "allowSlugLinks": false,
+    "trustProxy": 1,
+    "unlockRateLimit": 10
+  }
+}
