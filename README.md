@@ -254,7 +254,7 @@ An app that needs a tailnet service must reach it through its own sidecar, so th
   ```
 
   Caddy must listen on all interfaces (no `bind` line in the Caddyfile).
-- **Backends that need no network:** put databases, caches and workers on an `internal: true` network, and attach only the app to both a front network and the internal one. An internal network has no route to the internet, the LAN or the tailnet, and a container only on it cannot publish ports.
+- **Backends that need no network:** put databases, caches and workers on an `internal: true` network, and attach only the app to both a front network and the internal one. Also set the driver option `com.docker.network.bridge.gateway_mode_ipv4: isolated` (Docker 28+), or containers on it can still reach ports on the host itself. An internal network has no route to the internet, the LAN or the tailnet, and a container only on it cannot publish ports.
 
 Host-network containers (such as the Beszel agents) use the host's identity directly and are affected by neither block.
 

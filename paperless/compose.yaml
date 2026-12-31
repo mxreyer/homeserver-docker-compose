@@ -313,9 +313,17 @@ volumes:
 networks:
   net:
   net_gpt:
+  # "isolated" (needs Docker 28+) also removes the host's own address from these
+  # networks. With only "internal", containers could still reach ports on the host.
   backend:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
   api:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
   llm:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
