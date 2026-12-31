@@ -67,7 +67,7 @@ Requires Immich 3.0 or newer (IPP exits on older versions) and Docker 28 or newe
 
 4. **Immich settings** (Administration > Settings):
    - *Server > External domain*: `https://<CONF_DOMAIN_PUBLIC>`, so that new share links point at the proxy. Links in Immich's notification emails use this domain too, and won't work through the proxy.
-   - *Video transcoding > Transcode policy*: *All videos*, then run the transcoding job for *all* assets. Without this, shared videos can reveal where they were filmed ([see below](#location-data-in-videos)). This costs CPU time and disk space.
+   - Optional, *Video transcoding > Transcode policy*: *All videos*, then run the transcoding job for *all* assets. Only needed if you want links that hide where videos were filmed ([see below](#sharing-without-location-data)). This costs CPU time and disk space.
 
 5. **Check** from a phone on mobile data with Tailscale off:
    - `https://<public domain>/share/healthcheck` says `ok`.
@@ -80,7 +80,7 @@ Requires Immich 3.0 or newer (IPP exits on older versions) and Docker 28 or newe
 Immich's defaults for a new link are permissive: no expiry, no password, downloads allowed.
 
 - Set an **expiry date**.
-- Turn **Allow downloads off**. Visitors can still download, but get [copies without metadata](#downloads). With it on, videos download as the original file, including location. Turning *Show metadata* off also turns downloads off in Immich.
+- Decide on **Allow downloads**. On, visitors get the original files, including embedded metadata such as **GPS location**. Off, there are no download buttons and originals are blocked. Turning *Show metadata* off also turns downloads off in Immich.
 - Add a **password** for anything sensitive, and send it through a different channel than the link.
 - Use the normal link. Custom URLs (`/s/...`) are disabled in the proxy because they can be guessed.
 
@@ -97,7 +97,7 @@ docker compose stop tailscale-public
 ### What is protected
 
 1. Every photo and video that was not shared, and Immich's accounts and database.
-2. Metadata of what was shared, above all location.
+2. Location and other metadata, for links with *Allow downloads* off. For links that allow downloads, sharing it is accepted.
 3. The rest of the server, the home LAN and the tailnet.
 
 ### Who is trusted
@@ -120,8 +120,8 @@ docker compose stop tailscale-public
 | Opening unshared photos through a valid link | IPP checks each asset against the share, and Immich checks it again | A bug in both |
 | Guessing a share password | 10 wrong attempts per address and share in 10 minutes. The attacker also needs the link. Funnel sets the visitor address, so it can't be forged | An attacker with many addresses gets more attempts, so use a long password |
 | A leaked link (forwarded, chat history, link previews) | Expiry, password, deletion. `robots.txt` asks search engines to stay out | Anyone with the link gets in until then |
-| Location and camera data in photos | IPP metadata display is off, and photos are only served as Immich's re-encoded preview, which has no EXIF | What the picture itself shows |
-| Location data in videos | Partly, [see below](#location-data-in-videos) | Depends on two Immich settings |
+| Location and camera data in photos | *Allow downloads* off: only Immich's re-encoded preview is served, which has no EXIF | **Accepted when downloads are on:** originals include everything, so anyone with the link can learn where a photo was taken, for example your home |
+| Location data in videos | *Allow downloads* off plus the transcode policy *All videos* | Accepted when downloads are on. With downloads off, [depends on the transcode policy](#sharing-without-location-data) |
 | Visitors uploading or changing things | IPP has no write path, and its optional upload container is not deployed | - |
 | **IPP is compromised** (exploit or malicious image) | No internet, LAN, host, database or tailnet access. The only thing it can reach behind it is Immich, not Immich's Tailscale node. Holds no API key and no `.env` secrets. Non-root, read-only, no capabilities, memory and process limits | It can see shares while visitors open them, and can send requests to Immich's API. Immich's own login then protects the library, so **use strong Immich passwords and update Immich promptly** |
 | **`tailscale-public` is compromised** | Cannot reach Immich, only IPP. Its tag has no outgoing grants, which a policy test guards. The host's `DOCKER-USER` rules block LAN and tailnet | It has internet access and can read or alter public traffic, including share links and passwords. It can also try to connect to ports on the host, like most containers here, but would still have to get past each service's own login. Use key-only SSH; blocking containers from the host with a firewall rule is optional extra protection |
@@ -132,14 +132,14 @@ Out of scope: a compromised host, a compromised Immich admin or tailnet admin ac
 
 The `DOCKER-USER` rules are not part of this folder. They must be installed on the host as described in [Containers and the host's network access](../README.md#containers-and-the-hosts-network-access).
 
-### Location data in videos
+### Sharing without location data
 
-Immich removes metadata from videos only when it transcodes them. By default it transcodes only what browsers can't play, and serves everything else as the original file, **including GPS coordinates, even if "Show metadata" is off**. The proxy cannot change that. Two settings close the gap, and both are needed:
+For a link that should not reveal where things were filmed or photographed:
 
-- The transcode policy *All videos*, so that playback uses a clean copy.
-- *Allow downloads* off on the link. Otherwise the proxy's download buttons hand out the original video.
+1. Turn *Allow downloads* off on the link. Photos are then clean.
+2. For videos, also set the transcode policy to *All videos* (see Setup). Immich removes metadata from videos only when it transcodes them. By default it transcodes only what browsers can't play, and serves everything else as the original file, including GPS coordinates, even if *Show metadata* is off.
 
-Check a video before sharing it: open the link, save the video and look for a location with `exiftool`. Live Photo clips are videos too. Animated GIFs are also served as originals.
+Live Photo clips are videos too. To check, open the link, save the video and look for a location with `exiftool`.
 
 ### Settings that matter
 
@@ -147,22 +147,15 @@ These differ from IPP's defaults, in [`public-proxy/config.json`](public-proxy/c
 
 | Setting | Why |
 |---|---|
-| `allowDownload: 2` | Shows download buttons on every share, even when the link's *Allow downloads* is off in Immich |
-| `maxDownloadQuality: preview` | Photos download as Immich's preview, without EXIF. Otherwise a link that allows downloads returns the original photo with its metadata |
+| `allowDownload: 1` | Shows download buttons only on links that have *Allow downloads* on in Immich. The files are the originals (`maxDownloadQuality` is `original` by default) |
 | `allowSlugLinks: false` | Custom URLs can be guessed |
 | `trustProxy: 1`, `unlockRateLimit: 10` | Counts wrong passwords per visitor instead of for all visitors together, so one visitor can't lock out the rest |
 
 ### Downloads
 
-Visitors can download single items, a selection, or the whole share as a zip. With *Allow downloads* **off** on the link:
+On links with *Allow downloads* on, visitors can download single items, a selection, or the whole share as a zip, always as original files.
 
-- Photos are Immich's preview (about 1440px by default), without EXIF.
-- Videos are the transcoded copy, without location once the transcode policy is *All videos*.
-- Animated GIFs can't be downloaded, because only the original exists.
-
-To hide the download buttons, set `allowDownload: 0`. Visitors can still save whatever they can view.
-
-To offer originals instead, set `allowDownload: 1` and `maxDownloadQuality: original`. Visitors then get all embedded metadata, including location, for every link that allows downloads.
+To offer only reduced-quality copies instead, set `allowDownload: 2` and `maxDownloadQuality: preview`, and keep *Allow downloads* off on the links. Photos are then about 1440px without EXIF, and videos are the transcoded copy.
 
 ## Updates
 
