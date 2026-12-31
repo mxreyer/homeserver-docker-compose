@@ -59,7 +59,7 @@ Immich's defaults for a new link are permissive: no expiry, no password, downloa
 - Add a **password** for anything sensitive, and send it through a different channel than the link.
 - Use the normal link. Custom URLs (`/s/...`) are disabled in the proxy because they can be guessed.
 
-To revoke access, delete the link in Immich. Images stop loading at once or within a minute. Whatever a visitor has already saved or cached stays with them.
+To revoke access, delete the link in Immich. Images stop loading at once or within two minutes. Whatever a visitor has already saved or cached stays with them.
 
 To stop all public access immediately:
 
@@ -91,10 +91,10 @@ docker compose stop tailscale-public
 | Threat | Defence | What remains |
 |---|---|---|
 | Scanning or exploiting Immich from the internet | No route from Funnel to Immich. IPP answers only its own paths; `/api`, `/auth` and everything else are 404 | A bug in IPP that forwards crafted requests |
-| Guessing share links | Keys are 50 random bytes. Guessable custom URLs and the home page are off | None in practice |
+| Guessing share links | Keys are 50 random bytes. Guessable custom URLs are off | None in practice |
 | Opening unshared photos through a valid link | IPP checks each asset against the share, and Immich checks it again | A bug in both |
 | Guessing a share password | 10 wrong attempts per address and share in 10 minutes. The attacker also needs the link. Funnel sets the visitor address, so it can't be forged | An attacker with many addresses gets more attempts, so use a long password |
-| A leaked link (forwarded, chat history, link previews) | Expiry, password, deletion. `Referrer-Policy: no-referrer`, `noindex`, `robots.txt` | Anyone with the link gets in until then |
+| A leaked link (forwarded, chat history, link previews) | Expiry, password, deletion. `robots.txt` asks search engines to stay out | Anyone with the link gets in until then |
 | Location and camera data in photos | IPP metadata display is off, and photos are only served as Immich's re-encoded preview, which has no EXIF | What the picture itself shows |
 | Location data in videos | Partly, [see below](#location-data-in-videos) | Depends on two Immich settings |
 | Visitors uploading or changing things | IPP has no write path, and its optional upload container is not deployed | - |
@@ -126,9 +126,6 @@ These differ from IPP's defaults, in [`public-proxy/config.json`](public-proxy/c
 | `maxDownloadQuality: preview` | Photos download as Immich's preview, without EXIF. Otherwise a link that allows downloads returns the original photo with its metadata |
 | `allowSlugLinks: false` | Custom URLs can be guessed |
 | `trustProxy: 1`, `unlockRateLimit: 10` | Counts wrong passwords per visitor instead of for all visitors together, so one visitor can't lock out the rest |
-| `showHomePage: false`, `uploadUrl: ""` | Nothing to see without a link |
-| `shareCacheTime: 60` | Shorter delay after deleting a link or changing an album |
-| `responseHeaders` | Keeps images out of shared caches and search engines, and removes the default `Access-Control-Allow-Origin: *` |
 
 ### Downloads
 
