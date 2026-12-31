@@ -42,8 +42,6 @@ services:
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
-    # Unlike most services in this repo, this does not share the sidecar's network.
-    # Otherwise immich-public-proxy would share a network with the sidecar, too.
     networks:
       - net
       - backend
@@ -128,8 +126,7 @@ services:
       retries: 3
     restart: unless-stopped
 
-  # Unlike the other apps, this does not use "network_mode: service:tailscale-public":
-  # that would give it the sidecar's internet access. It is only on internal networks.
+  # Only on internal networks, so it has no internet access.
   immich-public-proxy:
     # Only the latest release gets security fixes, so follow the major version.
     image: ghcr.io/alangrainger/immich-public-proxy:4

@@ -1,0 +1,10 @@
+{
+  "TCP": {
+    "80": {
+      "TCPForward": "caddy-gpt:80"
+    },
+    "443": {
+      "TCPForward": "caddy-gpt:443"
+    }
+  }
+}

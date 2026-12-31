@@ -9,8 +9,10 @@ services:
       - TS_AUTH_ONCE=true
       - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG_OLLAMA}
       - TS_STATE_DIR=/var/lib/tailscale
+      - TS_SERVE_CONFIG=/config/serve.json
     volumes:
       - ../../docker-binds/local-ai/tailscale_ollama/state:/var/lib/tailscale
+      - ./tailscale_ollama/config:/config # for the serve.json config file
       - tailscale_sock:/tmp # for caddy access to tailscale.sock
     security_opt:
       - no-new-privileges:true
@@ -33,7 +35,8 @@ services:
       - caddy_data:/data
       - caddy_config:/config
       - tailscale_sock:/var/run/tailscale/:ro # for access to tailscale.sock
-    network_mode: service:tailscale-ollama
+    networks:
+      - net
     depends_on:
       tailscale-ollama:
         condition: service_healthy
@@ -123,10 +126,9 @@ services:
       - ENABLE_SIGNUP=false
     volumes:
       - open_webui_data:/app/backend/data
-    network_mode: service:tailscale-openwebui
+    networks:
+      - net
     depends_on:
-      tailscale-openwebui:
-        condition: service_healthy
       ollama:
         condition: service_started
       #sd-shim:

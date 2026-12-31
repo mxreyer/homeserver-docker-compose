@@ -155,8 +155,16 @@ Most services use Tailscale for secure, private access:
 - Easy remote access from any device
 
 Configure per-service in:
-- `tailscale/config/serve.json` — Access rules
+- `tailscale/config/serve.json` — Which container and port the sidecar forwards to
 - `.env` — Tailscale credentials
+
+### How a sidecar reaches its app
+
+Sidecar and app are separate containers on a shared Docker network, and `serve.json` names the target container. Apps don't use `network_mode: service:tailscale`, so each container has only the networks it needs.
+
+- **Without Caddy** (Actual, Beszel, Immich, Mealie, Open WebUI): Tailscale Serve terminates HTTPS and proxies to `http://<app>:<port>`.
+- **With Caddy** (Nextcloud, Ollama, Paperless): the sidecar passes TCP through (`TCPForward`), and Caddy terminates HTTPS. A port that isn't in `serve.json` isn't reachable. Only TCP is forwarded, so HTTP/3 is off in the Caddyfiles.
+- **Exception:** Tapo Controller shares its sidecar's network, because it opens SSH connections to tailnet machines itself (see the comment in its `compose.yaml`).
 
 ## Containers and the host's network access
 
@@ -235,10 +243,10 @@ An app that needs a tailnet service must reach it through its own sidecar, so th
 
 - **Apps that honour proxy settings:** set `TS_OUTBOUND_HTTP_PROXY_LISTEN=:1055` on the sidecar and point the app's `HTTPS_PROXY` at `http://<sidecar>:1055`. Add the other containers it talks to (for example its own webserver) to `NO_PROXY`.
 - **Apps that ignore proxy settings** (Paperless-ngx resolves the hostname itself and rejects tailnet addresses): add a forwarder container (`alpine/socat`) that connects through the sidecar's proxy, attach it to a private `internal: true` network with the tailnet name as an alias, and set `PAPERLESS_AI_LLM_ALLOW_INTERNAL_ENDPOINTS=true`.
-- **Apps that call their own public tailnet name** (Nextcloud AIO: Collabora calls Nextcloud): give the sidecar that name as a network alias on the shared network, so Docker's DNS resolves it to the sidecar and the traffic stays inside Docker:
+- **Apps that call their own public tailnet name** (Nextcloud AIO: Collabora calls Nextcloud): give Caddy that name as a network alias on the shared network, so Docker's DNS resolves it to Caddy and the traffic stays inside Docker:
 
   ```yaml
-  tailscale:
+  caddy:
     networks:
       nextcloud-aio:
         aliases:

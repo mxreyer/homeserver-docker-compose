@@ -1,13 +1,18 @@
 {
+    # The Tailscale sidecar forwards TCP only, so don't offer HTTP/3 (UDP)
+    servers {
+        protocols h1 h2
+    }
+
     layer4 {
-        127.0.0.1:3478 {
+        :3478 {
             route {
                 proxy {
                     upstream nextcloud-aio-talk:3478
                 }
             }
         }
-        127.0.0.1:3479 {
+        :3479 {
             route {
                 proxy {
                     upstream nextcloud-aio-talk:3479

@@ -48,6 +48,11 @@ services:
       SSH_KNOWN_HOSTS: /ssh/known_hosts
       WEB_USERNAME: ${CONF_WEB_USERNAME:?set CONF_WEB_USERNAME in .env}
       WEB_PASSWORD: ${CONF_WEB_PASSWORD:?set CONF_WEB_PASSWORD in .env}
+    # The one service that shares its sidecar's network. The app opens SSH connections
+    # to tailnet machines itself, which only works through the sidecar's tailscale0
+    # (hence TS_USERSPACE=false). Don't put a forwarder in between: it would accept
+    # connections even when the machine is off, and the app checks for exactly that
+    # before it cuts the power.
     network_mode: service:tailscale
     depends_on:
       tailscale:

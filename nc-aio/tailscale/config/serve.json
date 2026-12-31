@@ -1,0 +1,16 @@
+{
+  "TCP": {
+    "80": {
+      "TCPForward": "caddy:80"
+    },
+    "443": {
+      "TCPForward": "caddy:443"
+    },
+    "3478": {
+      "TCPForward": "caddy:3478"
+    },
+    "3479": {
+      "TCPForward": "caddy:3479"
+    }
+  }
+}

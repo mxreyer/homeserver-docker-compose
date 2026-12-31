@@ -9,20 +9,15 @@ services:
       - TS_AUTH_ONCE=true
       - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG}
       - TS_STATE_DIR=/var/lib/tailscale
+      - TS_SERVE_CONFIG=/config/serve.json
     volumes:
       - ../../docker-binds/nc-aio/tailscale/state:/var/lib/tailscale
+      - ./tailscale/config:/config # for the serve.json config file
       - tailscale_sock:/tmp # for caddy access to tailscale.sock
     security_opt:
       - no-new-privileges:true
     networks:
-      nextcloud-aio:
-        aliases:
-          # Containers on this network (Collabora, Nextcloud) call Nextcloud by its
-          # public tailnet name. With this alias, Docker's DNS resolves that name to
-          # this sidecar (where Caddy listens) instead of the tailnet address, so
-          # the traffic stays inside Docker. It never goes out through the host's
-          # tailscale0, which the DOCKER-USER rule blocks.
-          - ${CONF_DOMAIN}
+      - nextcloud-aio
     healthcheck:
       test: tailscale status --peers=false --json | grep 'Online.*true'
       start_period: 3s
@@ -42,7 +37,15 @@ services:
       - caddy_data:/data
       - caddy_config:/config
       - tailscale_sock:/var/run/tailscale/:ro # for access to tailscale.sock
-    network_mode: service:tailscale
+    networks:
+      nextcloud-aio:
+        aliases:
+          # Containers on this network (Collabora, Nextcloud) call Nextcloud by its
+          # public tailnet name. With this alias, Docker's DNS resolves that name to
+          # Caddy instead of the tailnet address, so the traffic stays inside Docker.
+          # It never goes out through the host's tailscale0, which the DOCKER-USER
+          # rule blocks.
+          - ${CONF_DOMAIN}
     depends_on:
       tailscale:
         condition: service_healthy

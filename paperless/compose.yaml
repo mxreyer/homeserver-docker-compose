@@ -19,8 +19,10 @@ services:
       # rule. Every container on this network can use the proxy, so keep the network private
       # to the app.
       - TS_OUTBOUND_HTTP_PROXY_LISTEN=:1055
+      - TS_SERVE_CONFIG=/config/serve.json
     volumes:
       - ../../docker-binds/paperless/tailscale/state:/var/lib/tailscale
+      - ./tailscale/config:/config # for the serve.json config file
       - tailscale_sock:/tmp # for caddy access to tailscale.sock
     security_opt:
       - no-new-privileges:true
@@ -43,7 +45,8 @@ services:
       - caddy_data:/data
       - caddy_config:/config
       - tailscale_sock:/var/run/tailscale/:ro # for access to tailscale.sock
-    network_mode: service:tailscale
+    networks:
+      - net
     depends_on:
       tailscale:
         condition: service_healthy
@@ -198,8 +201,10 @@ services:
       # rule. Every container on this network can use the proxy, so keep the network private
       # to the app.
       - TS_OUTBOUND_HTTP_PROXY_LISTEN=:1055
+      - TS_SERVE_CONFIG=/config/serve.json
     volumes:
       - ../../docker-binds/paperless/tailscale_gpt/state:/var/lib/tailscale
+      - ./tailscale_gpt/config:/config # for the serve.json config file
       - tailscale_sock_gpt:/tmp # for caddy access to tailscale.sock
     security_opt:
       - no-new-privileges:true
@@ -225,7 +230,8 @@ services:
       - caddy_data_gpt:/data
       - caddy_config_gpt:/config
       - tailscale_sock_gpt:/var/run/tailscale/:ro # for access to tailscale.sock
-    network_mode: service:tailscale-gpt
+    networks:
+      - net_gpt
     depends_on:
       tailscale-gpt:
         condition: service_healthy

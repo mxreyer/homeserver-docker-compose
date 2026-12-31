@@ -1,3 +1,10 @@
+{
+    # The Tailscale sidecar forwards TCP only, so don't offer HTTP/3 (UDP)
+    servers {
+        protocols h1 h2
+    }
+}
+
 # Serve upstream service over HTTPS (Service listens to HTTP, not HTTPS!)
 https://{$CDY_DOMAIN} {
     # paperless-gpt has no login of its own but holds a Paperless API token,
