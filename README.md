@@ -168,11 +168,11 @@ Sidecar and app are separate containers on a shared Docker network, and `serve.j
 
 ## Containers and the host's network access
 
-A container on a Docker bridge network can reach other tailnet machines through the host's own Tailscale connection, and it can reach anything on the home LAN. Tailscale sees the first kind of traffic as coming from the host, so a compromised container would inherit everything the host is allowed to reach. Each service therefore gets its own Tailscale sidecar, and the host blocks containers from using its tailnet connection or reaching the LAN.
+A container on a Docker bridge network can reach other tailnet machines through the host's own Tailscale connection, and it can reach anything on the home LAN. Tailscale sees the first kind of traffic as coming from the host, so a compromised container would inherit everything the host is allowed to reach. Each service therefore gets its own Tailscale sidecar, and the host blocks containers from using its tailnet connection or reaching the LAN. A third, optional block keeps containers from connecting to the host itself.
 
-Both blocks are rules in Docker's `DOCKER-USER` chain. Docker forgets them on restart, so each is re-added by a small systemd unit after Docker starts. Set both up on every host that runs Docker containers.
+The first two blocks are rules in Docker's `DOCKER-USER` chain, the third is in the host's `INPUT` chain. None of them survives a reboot, so each is re-added by a small systemd unit after Docker starts. Set up at least the first two on every host that runs Docker containers.
 
-On Fedora, install `iptables-nft` if it is missing and check that `sudo iptables -L DOCKER-USER -n` finds the chain before enabling either unit.
+On Fedora, install `iptables-nft` if it is missing and check that `sudo iptables -L DOCKER-USER -n` finds the chain before enabling any of the units.
 
 ### 1. Block the host's tailnet connection
 
@@ -235,7 +235,49 @@ Then run `sudo systemctl daemon-reload && sudo systemctl enable --now docker-no-
 
 `sudo iptables -L DOCKER-USER -n -v --line-numbers` must show ACCEPT established first, then any exemptions, before the DROP to `192.168.1.0/24`. The order of the two DROPs does not matter. `docker run --rm busybox nc -w3 -zv 192.168.1.1 80` must time out.
 
-A container that legitimately needs the LAN gets a fixed subnet in its compose network (`ipam: config: - subnet: 172.30.0.0/24`) and the three exemption lines uncommented with that subnet. Traffic to the host's own LAN address is decided by the host firewall, not by this rule.
+A container that legitimately needs the LAN gets a fixed subnet in its compose network (`ipam: config: - subnet: 172.30.0.0/24`) and the three exemption lines uncommented with that subnet. Traffic to the host's own LAN address is not covered by this rule, but by the next one.
+
+### 3. Keep containers off the host itself (optional)
+
+The rules above only cover traffic that passes *through* the host. A container can still connect to services on the host, such as SSH. They should all require a login anyway, so this is an extra layer. Networks with `gateway_mode_ipv4: isolated` don't need it.
+
+Create `/etc/systemd/system/docker-no-host.service`:
+
+```ini
+[Unit]
+Description=Block Docker containers from opening connections to the host
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/sbin/iptables -D INPUT -i br-+ -m conntrack --ctstate NEW -j DROP
+ExecStart=/usr/sbin/iptables -I INPUT 1 -i br-+ -m conntrack --ctstate NEW -j DROP
+ExecStop=-/usr/sbin/iptables -D INPUT -i br-+ -m conntrack --ctstate NEW -j DROP
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then run `sudo systemctl daemon-reload && sudo systemctl enable --now docker-no-host.service`.
+
+Keep `--ctstate NEW`. Without it, replies to the host are dropped too, and the host can no longer reach published container ports (the Beszel agent needs one).
+
+To test, confirm that `nc -w3 -zv <host LAN IP> 22` says `open` from another machine. The same command must time out from a container on a Compose network:
+
+```bash
+docker network create test-no-host
+docker run --rm --network test-no-host busybox nc -w3 -zv <host LAN IP> 22
+docker network rm test-no-host
+```
+
+Things to know:
+
+- `br-+` matches every interface whose name starts with `br-`. Compose networks do, but check with `ip link` that no other bridge does.
+- Containers started with plain `docker run` use `docker0` and are not covered.
+- Tapo Controller can no longer shut down the machine it runs on through that machine's LAN address.
 
 ### What this changes for services
 
@@ -256,7 +298,7 @@ An app that needs a tailnet service must reach it through its own sidecar, so th
   Caddy must listen on all interfaces (no `bind` line in the Caddyfile).
 - **Backends that need no network:** put databases, caches and workers on an `internal: true` network, and attach only the app to both a front network and the internal one. Also set the driver option `com.docker.network.bridge.gateway_mode_ipv4: isolated` (Docker 28+), or containers on it can still reach ports on the host itself. An internal network has no route to the internet, the LAN or the tailnet, and a container only on it cannot publish ports.
 
-Host-network containers (such as the Beszel agents) use the host's identity directly and are affected by neither block.
+Host-network containers (such as the Beszel agents) use the host's identity directly and are affected by none of these blocks.
 
 ## Selective Clone
 
