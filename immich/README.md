@@ -34,6 +34,31 @@ Requires Immich 3.0 or newer (IPP exits on older versions) and Docker 28 or newe
 
    Merge this into the existing policy. **No grant may have `tag:immich-public` as `src`**, directly or through `*`. A default "allow all" rule must go, or the public node can reach the whole tailnet. Also check that the `funnel` attribute does not apply to Immich's own tag. MagicDNS and HTTPS certificates must be enabled.
 
+   Add a test, so that Tailscale refuses to save a policy that breaks this rule:
+
+   ```jsonc
+   "tests": [
+     {
+       // The public Immich node must not reach anything on the tailnet
+       "src": "tag:immich-public",
+       "deny": [
+         // Unused address: catches grants with "*" as dst, also through a "*" src
+         "100.127.255.254:9", "100.127.255.254:22", "100.127.255.254:80", "100.127.255.254:443",
+         // Real targets: catch grants to one service. List each of your tags,
+         // with every port that any grant allows for it
+         "tag:immich:22", "tag:immich:443",
+         "tag:paperless:22", "tag:paperless:443"
+       ]
+     }
+   ]
+   ```
+
+   Replace the example tags with your own; an undefined tag is rejected. If the policy already has `tests`, add only the `{ ... }` entry.
+
+   To see that the test runs, change `deny` to `accept` and save. Tailscale must refuse. Then change it back. (Don't try it with an "allow all" grant: if the test had a mistake, that grant would go live.)
+
+   The test is a safety net, not proof. Tests can't use wildcards for destinations or ports, so a grant to a tag, address or port that isn't listed passes. They also check only TCP unless `proto` is set. Update the list when you add a service, and still look for `tag:immich-public`, `autogroup:tagged` and `*` in every `src`.
+
 2. **`.env`.** Fill in the four `CONF_*_PUBLIC` values, with an OAuth client secret limited to the new tag. See [Tailscale auth keys](../README.md#tailscale-auth-keys) for the key format, Tailnet Lock and emptying the key afterwards.
 
    The hostname appears in public certificate transparency logs, so assume everyone knows it. Avoid names such as `immich` or your own.
@@ -99,7 +124,7 @@ docker compose stop tailscale-public
 | Location data in videos | Partly, [see below](#location-data-in-videos) | Depends on two Immich settings |
 | Visitors uploading or changing things | IPP has no write path, and its optional upload container is not deployed | - |
 | **IPP is compromised** (exploit or malicious image) | No internet, LAN, host, database or tailnet access. The only thing it can reach behind it is Immich, not Immich's Tailscale node. Holds no API key and no `.env` secrets. Non-root, read-only, no capabilities, memory and process limits | It can see shares while visitors open them, and can send requests to Immich's API. Immich's own login then protects the library, so **use strong Immich passwords and update Immich promptly** |
-| **`tailscale-public` is compromised** | Cannot reach Immich, only IPP. Its tag has no outgoing grants. The host's `DOCKER-USER` rules block LAN and tailnet | It has internet access and can read or alter public traffic, including share links and passwords. Host ports open to Docker networks are reachable, so firewall them |
+| **`tailscale-public` is compromised** | Cannot reach Immich, only IPP. Its tag has no outgoing grants, which a policy test guards. The host's `DOCKER-USER` rules block LAN and tailnet | It has internet access and can read or alter public traffic, including share links and passwords. Host ports open to Docker networks are reachable, so firewall them |
 | Funnel enabled on the wrong node | The policy allows only `tag:immich-public`, and Immich's own `serve.json` has it off | Editing the policy carelessly |
 | Overload | IPP memory and process limits, and Funnel's own bandwidth limits | A flood can take sharing down or keep Immich busy. Stop `tailscale-public` |
 
