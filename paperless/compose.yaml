@@ -23,7 +23,6 @@ services:
     volumes:
       - ../../docker-binds/paperless/tailscale/state:/var/lib/tailscale
       - ./tailscale/config:/config # for the serve.json config file
-      - tailscale_sock:/tmp # for caddy access to tailscale.sock
     security_opt:
       - no-new-privileges:true
     networks:
@@ -33,23 +32,6 @@ services:
       start_period: 3s
       interval: 1s
       retries: 3
-    restart: unless-stopped
-
-  caddy:
-    image: caddy:latest
-    environment:
-      CDY_DOMAIN: ${CONF_DOMAIN}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile
-      - caddy_certs:/certs
-      - caddy_data:/data
-      - caddy_config:/config
-      - tailscale_sock:/var/run/tailscale/:ro # for access to tailscale.sock
-    networks:
-      - net
-    depends_on:
-      tailscale:
-        condition: service_healthy
     restart: unless-stopped
 
   broker:
@@ -319,11 +301,7 @@ services:
       - webserver
 
 volumes:
-  tailscale_sock:
   tailscale_sock_gpt:
-  caddy_certs:
-  caddy_config:
-  caddy_data:
   caddy_certs_gpt:
   caddy_config_gpt:
   caddy_data_gpt:

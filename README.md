@@ -162,8 +162,8 @@ Configure per-service in:
 
 Sidecar and app are separate containers on a shared Docker network, and `serve.json` names the target container. Apps don't use `network_mode: service:tailscale`, so each container has only the networks it needs.
 
-- **Without Caddy** (Actual, Beszel, Immich, Mealie, Open WebUI): Tailscale Serve terminates HTTPS and proxies to `http://<app>:<port>`.
-- **With Caddy** (Nextcloud, Ollama, Paperless): the sidecar passes TCP through (`TCPForward`), and Caddy terminates HTTPS. A port that isn't in `serve.json` isn't reachable. Only TCP is forwarded, so HTTP/3 is off in the Caddyfiles.
+- **Without Caddy** (Actual, Beszel, Immich, Mealie, Ollama, Open WebUI, Paperless): Tailscale Serve terminates HTTPS and proxies to `http://<app>:<port>`.
+- **With Caddy** (Nextcloud, which is also called by its public name from inside Docker, and Paperless-GPT, which needs a password prompt): the sidecar passes TCP through (`TCPForward`), and Caddy terminates HTTPS. A port that isn't in `serve.json` isn't reachable. Only TCP is forwarded, so HTTP/3 is off in the Caddyfiles.
 - **Exception:** Tapo Controller shares its sidecar's network, because it opens SSH connections to tailnet machines itself (see the comment in its `compose.yaml`).
 
 ## Containers and the host's network access

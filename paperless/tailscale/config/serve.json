@@ -1,10 +1,29 @@
 {
   "TCP": {
     "80": {
-      "TCPForward": "caddy:80"
+      "HTTP": true
     },
     "443": {
-      "TCPForward": "caddy:443"
+      "HTTPS": true
     }
+  },
+  "Web": {
+    "${TS_CERT_DOMAIN}:80": {
+      "Handlers": {
+        "/": {
+          "Redirect": "301:https://${TS_CERT_DOMAIN}${REQUEST_URI}"
+        }
+      }
+    },
+    "${TS_CERT_DOMAIN}:443": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://webserver:8000"
+        }
+      }
+    }
+  },
+  "AllowFunnel": {
+    "${TS_CERT_DOMAIN}:443": false
   }
 }
