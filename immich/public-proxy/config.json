@@ -1,6 +1,6 @@
 {
   "ipp": {
-    "allowDownload": 0,
+    "allowDownload": 2,
     "maxDownloadQuality": "preview",
     "maxZoomQuality": "preview",
     "showHomePage": false,

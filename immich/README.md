@@ -53,7 +53,7 @@ Requires Immich 3.0 or newer (IPP exits on older versions) and Docker 28 or newe
 Immich's defaults for a new link are permissive: no expiry, no password, downloads allowed.
 
 - Set an **expiry date**.
-- Turn **Allow downloads off**. This matters even though the proxy shows no download buttons.
+- Turn **Allow downloads off**. Visitors can still download, but get [copies without metadata](#downloads). With it on, videos download as the original file, including location. Turning *Show metadata* off also turns downloads off in Immich.
 - Add a **password** for anything sensitive, and send it through a different channel than the link.
 - Use the normal link. Custom URLs (`/s/...`) are disabled in the proxy because they can be guessed.
 
@@ -110,7 +110,7 @@ The `DOCKER-USER` rules are not part of this folder. They must be installed on t
 Immich removes metadata from videos only when it transcodes them. By default it transcodes only what browsers can't play, and serves everything else as the original file, **including GPS coordinates, even if "Show metadata" is off**. The proxy cannot change that. Two settings close the gap, and both are needed:
 
 - The transcode policy *All videos*, so that playback uses a clean copy.
-- *Allow downloads* off on the link. Otherwise the original can be fetched by editing the URL, even with no download button.
+- *Allow downloads* off on the link. Otherwise the proxy's download buttons hand out the original video.
 
 Check a video before sharing it: open the link, save the video and look for a location with `exiftool`. Live Photo clips are videos too. Animated GIFs are also served as originals.
 
@@ -120,14 +120,25 @@ These differ from IPP's defaults, in [`public-proxy/config.json`](public-proxy/c
 
 | Setting | Why |
 |---|---|
-| `maxDownloadQuality: preview` | `allowDownload: 0` only hides the buttons. Without this, `/share/photo/<key>/<id>/original` returns the original photo with its EXIF data whenever the link allows downloads |
+| `allowDownload: 2` | Shows download buttons on every share, even when the link's *Allow downloads* is off in Immich |
+| `maxDownloadQuality: preview` | Photos download as Immich's preview, without EXIF. Otherwise a link that allows downloads returns the original photo with its metadata |
 | `allowSlugLinks: false` | Custom URLs can be guessed |
 | `trustProxy: 1`, `unlockRateLimit: 10` | Counts wrong passwords per visitor instead of for all visitors together, so one visitor can't lock out the rest |
 | `showHomePage: false`, `uploadUrl: ""` | Nothing to see without a link |
 | `shareCacheTime: 60` | Shorter delay after deleting a link or changing an album |
 | `responseHeaders` | Keeps images out of shared caches and search engines, and removes the default `Access-Control-Allow-Origin: *` |
 
-To let visitors download originals, set `allowDownload: 1` and `maxDownloadQuality: original`. They then get all embedded metadata, including location, for every link that allows downloads.
+### Downloads
+
+Visitors can download single items, a selection, or the whole share as a zip. With *Allow downloads* **off** on the link:
+
+- Photos are Immich's preview (about 1440px by default), without EXIF.
+- Videos are the transcoded copy, without location once the transcode policy is *All videos*.
+- Animated GIFs can't be downloaded, because only the original exists.
+
+To hide the download buttons, set `allowDownload: 0`. Visitors can still save whatever they can view.
+
+To offer originals instead, set `allowDownload: 1` and `maxDownloadQuality: original`. Visitors then get all embedded metadata, including location, for every link that allows downloads.
 
 ## Updates
 
