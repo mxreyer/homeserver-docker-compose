@@ -1,0 +1,18 @@
+{
+  "ipp": {
+    "allowDownload": 0,
+    "maxDownloadQuality": "preview",
+    "maxZoomQuality": "preview",
+    "showHomePage": false,
+    "allowSlugLinks": false,
+    "uploadUrl": "",
+    "shareCacheTime": 60,
+    "trustProxy": 1,
+    "unlockRateLimit": 10,
+    "responseHeaders": {
+      "Cache-Control": "private, max-age=3600",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex, nofollow"
+    }
+  }
+}

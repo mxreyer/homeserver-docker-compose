@@ -22,8 +22,11 @@ services:
     security_opt:
       - no-new-privileges:true
     networks:
-      - net
-      - backend # needs this because immich-server shares tailscale's network
+      net: {}
+      backend: {} # needs this because immich-server shares tailscale's network
+      share_back: # lets immich-public-proxy (and nothing else) reach immich-server
+        aliases:
+          - immich-server
     healthcheck:
       test: tailscale status --peers=false --json | grep 'Online.*true'
       start_period: 3s
@@ -97,6 +100,63 @@ services:
       - backend
     restart: unless-stopped
 
+  # Public sharing: the only part of this stack that is reachable from the internet.
+  # See README.md in this folder for the setup and the threat model.
+  #   internet -> Funnel -> tailscale-public -> immich-public-proxy -> immich-server
+  # This is a separate tailnet node, so Funnel is never enabled on Immich's own node.
+  tailscale-public:
+    image: tailscale/tailscale:latest
+    environment:
+      - TS_USERSPACE=true
+      - TS_HOSTNAME=${CONF_HOSTNAME_PUBLIC}
+      - TS_AUTH_KEY=${CONF_TS_KEY_PUBLIC}
+      - TS_AUTH_ONCE=true
+      - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG_PUBLIC}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_SERVE_CONFIG=/config/serve.json
+    volumes:
+      - ../../docker-binds/immich/tailscale_public/state:/var/lib/tailscale
+      - ./tailscale_public/config:/config:ro # for the serve.json config file
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - net_public # internet access. Not "net", from which immich-server is reachable
+      - share_front
+    healthcheck:
+      test: tailscale status --peers=false --json | grep 'Online.*true'
+      start_period: 3s
+      interval: 1s
+      retries: 3
+    restart: unless-stopped
+
+  # Unlike the other apps, this does not use "network_mode: service:tailscale-public":
+  # that would give it the sidecar's internet access. It is only on internal networks.
+  immich-public-proxy:
+    # Only the latest release gets security fixes, so follow the major version.
+    image: ghcr.io/alangrainger/immich-public-proxy:4
+    environment: # no env_file: this container must not see the secrets in .env
+      IMMICH_URL: http://immich-server:2283
+      PUBLIC_BASE_URL: https://${CONF_DOMAIN_PUBLIC}
+    volumes:
+      - ./public-proxy/config.json:/app/config.json:ro
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
+    networks:
+      - share_front
+      - share_back
+    depends_on:
+      - immich-server
+    healthcheck:
+      test: curl -sf -m 4 http://localhost:3000/share/healthcheck -o /dev/null || exit 1
+      start_period: 10s
+      timeout: 5s
+    restart: unless-stopped
+
 volumes:
   model-cache:
   tailscale:
@@ -106,3 +166,14 @@ networks:
   net:
   backend:
     internal: true
+  net_public:
+  # "isolated" (needs Docker 28+) also removes the host's own address from these
+  # networks. With only "internal", containers could still reach ports on the host.
+  share_front:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  share_back:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
