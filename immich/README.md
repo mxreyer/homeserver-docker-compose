@@ -3,12 +3,14 @@
 Immich itself is reachable only over the tailnet. People without Tailscale can open the share links you create, through [Immich Public Proxy](https://github.com/alangrainger/immich-public-proxy) (IPP) and Tailscale Funnel.
 
 ```
- internet                                    tailnet
-    |                                           |
-    | HTTPS (Funnel)                            | HTTPS (Serve, no Funnel)
-    v                                           v
-tailscale-public --> immich-public-proxy --> tailscale + immich-server --> database, redis
-          [share_front]              [share_back]                 [backend]
+ internet                                                       tailnet
+    |                                                              |
+    | HTTPS (Funnel)                                               | HTTPS (Serve, no Funnel)
+    v                                                              v
+tailscale-public --> immich-public-proxy --> immich-server <-- tailscale
+          [share_front]              [share_back]      |      [net]
+                                                       v [backend]
+                                                database, redis
 ```
 
 `tailscale-public` is a second tailnet node with its own tag. Funnel is never enabled on Immich's own node.
@@ -36,7 +38,7 @@ Requires Immich 3.0 or newer (IPP exits on older versions) and Docker 28 or newe
 
    The hostname appears in public certificate transparency logs, so assume everyone knows it. Avoid names such as `immich` or your own.
 
-3. **Start** with `docker compose up -d`. This recreates Immich's sidecar and server, so expect a short interruption.
+3. **Start** with `docker compose up -d`. This recreates Immich's server, so expect a short interruption.
 
 4. **Immich settings** (Administration > Settings):
    - *Server > External domain*: `https://<CONF_DOMAIN_PUBLIC>`, so that new share links point at the proxy. Links in Immich's notification emails use this domain too, and won't work through the proxy.
@@ -96,7 +98,7 @@ docker compose stop tailscale-public
 | Location and camera data in photos | IPP metadata display is off, and photos are only served as Immich's re-encoded preview, which has no EXIF | What the picture itself shows |
 | Location data in videos | Partly, [see below](#location-data-in-videos) | Depends on two Immich settings |
 | Visitors uploading or changing things | IPP has no write path, and its optional upload container is not deployed | - |
-| **IPP is compromised** (exploit or malicious image) | No internet, LAN, host, database or tailnet access. Holds no API key and no `.env` secrets. Non-root, read-only, no capabilities, memory and process limits | It can see shares while visitors open them, and can send requests to Immich's API. Immich's own login then protects the library, so **use strong Immich passwords and update Immich promptly** |
+| **IPP is compromised** (exploit or malicious image) | No internet, LAN, host, database or tailnet access. The only thing it can reach behind it is Immich, not Immich's Tailscale node. Holds no API key and no `.env` secrets. Non-root, read-only, no capabilities, memory and process limits | It can see shares while visitors open them, and can send requests to Immich's API. Immich's own login then protects the library, so **use strong Immich passwords and update Immich promptly** |
 | **`tailscale-public` is compromised** | Cannot reach Immich, only IPP. Its tag has no outgoing grants. The host's `DOCKER-USER` rules block LAN and tailnet | It has internet access and can read or alter public traffic, including share links and passwords. Host ports open to Docker networks are reachable, so firewall them |
 | Funnel enabled on the wrong node | The policy allows only `tag:immich-public`, and Immich's own `serve.json` has it off | Editing the policy carelessly |
 | Overload | IPP memory and process limits, and Funnel's own bandwidth limits | A flood can take sharing down or keep Immich busy. Stop `tailscale-public` |

@@ -22,11 +22,7 @@ services:
     security_opt:
       - no-new-privileges:true
     networks:
-      net: {}
-      backend: {} # needs this because immich-server shares tailscale's network
-      share_back: # lets immich-public-proxy (and nothing else) reach immich-server
-        aliases:
-          - immich-server
+      - net # reaches immich-server by name, see tailscale/config/serve.json
     healthcheck:
       test: tailscale status --peers=false --json | grep 'Online.*true'
       start_period: 3s
@@ -46,10 +42,13 @@ services:
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
-    network_mode: service:tailscale
+    # Unlike most services in this repo, this does not share the sidecar's network.
+    # Otherwise immich-public-proxy would share a network with the sidecar, too.
+    networks:
+      - net
+      - backend
+      - share_back # only immich-public-proxy is on it
     depends_on:
-      tailscale:
-        condition: service_healthy
       redis:
         condition: service_healthy
       database:
