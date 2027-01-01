@@ -1,0 +1,31 @@
+{
+	admin off
+	auto_https off
+}
+
+# Web UI: tailscale sidecar -> OpenCode, which asks for the password itself.
+:4096 {
+	reverse_proxy opencode:4096
+}
+
+# Model access: OpenCode -> Ollama, through the tailscale sidecar's HTTP proxy.
+# Ollama has no login, and its full API can also delete, replace and download models.
+# Only let the two calls through that the agent needs.
+:11434 {
+	@allowed {
+		method GET POST
+		path /v1/chat/completions /v1/models
+	}
+	handle @allowed {
+		reverse_proxy https://{$CONF_OLLAMA_HOST} {
+			header_up Host {upstream_hostport}
+			flush_interval -1
+			transport http {
+				network_proxy url http://tailscale:1055
+			}
+		}
+	}
+	handle {
+		respond "blocked by gateway" 403
+	}
+}

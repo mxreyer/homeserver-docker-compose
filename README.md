@@ -10,8 +10,9 @@ A collection of self-hosted services running via Docker Compose, configured with
 | **Immich** | Photo/video backup | Self-hosted photo library with ML features. Share links are public via Tailscale Funnel ([setup and threat model](immich/README.md)) |
 | **Nextcloud AIO** | File sync & collaboration | All-in-one cloud storage, contacts, calendar |
 | **Mealie** | Recipe management | Recipe storage and meal planning |
-| **Ollama** | Local LLM server | GPU-accelerated (Vulkan) models, used by Open WebUI and Paperless over the tailnet |
+| **Ollama** | Local LLM server | GPU-accelerated (Vulkan) models, used by Open WebUI, OpenCode and Paperless over the tailnet |
 | **Open WebUI** | LLM chat interface | Uses the Ollama stack, which can run on another host ([details](#open-webui-and-ollama)) |
+| **OpenCode** | Coding agent | Sandboxed agent with a web UI, uses the Ollama stack ([setup and threat model](opencode/README.md)) |
 | **Paperless** | Document management | OCR and document organization |
 | **Beszel** | Server monitoring | System metrics and monitoring |
 | **Tapo Controller** | Smart plug control | TP-Link Tapo plugs over LAN, with graceful SSH shutdown for plugs powering a server |
@@ -91,6 +92,7 @@ homeserver-docker-compose/
 ├── mealie/              # Recipe management
 ├── nc-aio/              # Nextcloud all-in-one
 ├── ollama/              # Local LLM server
+├── opencode/            # Sandboxed coding agent using Ollama
 ├── openwebui/           # Chat interface for Ollama
 ├── paperless/           # Document management
 ├── beszel/              # Server monitoring
@@ -166,7 +168,7 @@ Configure per-service in:
 
 Sidecar and app are separate containers on a shared Docker network, and `serve.json` names the target container. Apps don't use `network_mode: service:tailscale`, so each container has only the networks it needs.
 
-- **Without Caddy** (Actual, Beszel, Immich, Mealie, Ollama, Open WebUI, Paperless): Tailscale Serve terminates HTTPS and proxies to `http://<app>:<port>`.
+- **Without Caddy** (Actual, Beszel, Immich, Mealie, Ollama, Open WebUI, Paperless): Tailscale Serve terminates HTTPS and proxies to `http://<app>:<port>`. OpenCode works the same way, but with a Caddy gateway (plain HTTP) between sidecar and app, see [opencode/README.md](opencode/README.md).
 - **With Caddy** (Nextcloud, which is also called by its public name from inside Docker, and Paperless-GPT, which needs a password prompt): the sidecar passes TCP through (`TCPForward`), and Caddy terminates HTTPS. A port that isn't in `serve.json` isn't reachable. Only TCP is forwarded, so HTTP/3 is off in the Caddyfiles.
 - **Exception:** Tapo Controller shares its sidecar's network, because it opens SSH connections to tailnet machines itself (see the comment in its `compose.yaml`).
 
