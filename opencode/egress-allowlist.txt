@@ -1,0 +1,6 @@
+# Hosts the agent may reach over HTTPS. A leading dot also matches subdomains.
+# Every entry is also a way for data to leave, above all hosts that accept uploads (GitHub).
+# After a change: docker compose restart egress
+registry.npmjs.org
+pypi.org
+files.pythonhosted.org

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false,
+  "share": "disabled",
+  "enabled_providers": ["ollama"],
+  "model": "ollama/{env:CONF_MODEL}",
+  "small_model": "ollama/{env:CONF_MODEL}",
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama",
+      "options": {
+        "baseURL": "http://gateway:11434/v1"
+      },
+      "models": {
+        "{env:CONF_MODEL}": {
+          "limit": {
+            "context": {env:CONF_MODEL_CONTEXT},
+            "output": 8192
+          }
+        }
+      }
+    }
+  },
+  "permission": {
+    "*": "allow",
+    "webfetch": "deny",
+    "websearch": "deny"
+  }
+}
