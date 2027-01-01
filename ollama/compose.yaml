@@ -1,0 +1,57 @@
+services:
+
+  tailscale:
+    image: tailscale/tailscale:latest
+    environment:
+      - TS_USERSPACE=true
+      - TS_HOSTNAME=${CONF_HOSTNAME}
+      - TS_AUTH_KEY=${CONF_TS_KEY}
+      - TS_AUTH_ONCE=true
+      - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_SERVE_CONFIG=/config/serve.json
+    volumes:
+      - ../../docker-binds/ollama/tailscale/state:/var/lib/tailscale
+      - ./tailscale/config:/config # for the serve.json config file
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - net
+    healthcheck:
+      test: tailscale status --peers=false --json | grep 'Online.*true'
+      start_period: 3s
+      interval: 1s
+      retries: 3
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      - OLLAMA_VULKAN=1
+      - OLLAMA_IGPU_ENABLE=1
+      - OLLAMA_KEEP_ALIVE=10m
+      - OLLAMA_FLASH_ATTENTION=1
+      - OLLAMA_GPU_OVERHEAD=0
+      #- OLLAMA_CONTEXT_LENGTH=65536
+      - OLLAMA_CONTEXT_LENGTH=262144
+      - OLLAMA_KV_CACHE_TYPE=q8_0
+      - OLLAMA_MAX_LOADED_MODELS=2
+      - OLLAMA_MAX_QUEUE=4
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - net
+    restart: unless-stopped
+
+volumes:
+  # Created by the former "local-ai" project, hence the name. "external" makes compose
+  # stop with an error if the volume is missing, instead of starting with an empty one.
+  # On a new host without old data: docker volume create local-ai_ollama_data
+  ollama_data:
+    external: true
+    name: local-ai_ollama_data
+
+networks:
+  net:

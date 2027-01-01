@@ -10,6 +10,8 @@ A collection of self-hosted services running via Docker Compose, configured with
 | **Immich** | Photo/video backup | Self-hosted photo library with ML features. Share links are public via Tailscale Funnel ([setup and threat model](immich/README.md)) |
 | **Nextcloud AIO** | File sync & collaboration | All-in-one cloud storage, contacts, calendar |
 | **Mealie** | Recipe management | Recipe storage and meal planning |
+| **Ollama** | Local LLM server | GPU-accelerated (Vulkan) models, used by Open WebUI and Paperless over the tailnet |
+| **Open WebUI** | LLM chat interface | Uses the Ollama stack, which can run on another host ([details](#open-webui-and-ollama)) |
 | **Paperless** | Document management | OCR and document organization |
 | **Beszel** | Server monitoring | System metrics and monitoring |
 | **Tapo Controller** | Smart plug control | TP-Link Tapo plugs over LAN, with graceful SSH shutdown for plugs powering a server |
@@ -88,6 +90,8 @@ homeserver-docker-compose/
 ├── immich/              # Photo library
 ├── mealie/              # Recipe management
 ├── nc-aio/              # Nextcloud all-in-one
+├── ollama/              # Local LLM server
+├── openwebui/           # Chat interface for Ollama
 ├── paperless/           # Document management
 ├── beszel/              # Server monitoring
 ├── tapo-controller/     # Tapo smart plug control (app source in its own repo)
@@ -165,6 +169,12 @@ Sidecar and app are separate containers on a shared Docker network, and `serve.j
 - **Without Caddy** (Actual, Beszel, Immich, Mealie, Ollama, Open WebUI, Paperless): Tailscale Serve terminates HTTPS and proxies to `http://<app>:<port>`.
 - **With Caddy** (Nextcloud, which is also called by its public name from inside Docker, and Paperless-GPT, which needs a password prompt): the sidecar passes TCP through (`TCPForward`), and Caddy terminates HTTPS. A port that isn't in `serve.json` isn't reachable. Only TCP is forwarded, so HTTP/3 is off in the Caddyfiles.
 - **Exception:** Tapo Controller shares its sidecar's network, because it opens SSH connections to tailnet machines itself (see the comment in its `compose.yaml`).
+
+### Open WebUI and Ollama
+
+The two stacks run on different hosts. In the `openwebui` stack, the `ollama-fwd` container answers to `http://ollama:11434` and forwards through the sidecar to port 11434 of the Ollama node (`CONF_OLLAMA_HOST`). The tailnet policy must allow Open WebUI's tag to reach Ollama's tag on `tcp:11434`. Other clients, such as Paperless, keep using Ollama's HTTPS address on port 443.
+
+Both stacks came from a former `local-ai` project and still use its volumes, `local-ai_ollama_data` and `local-ai_open_webui_data`. They are declared `external`, so on a new host they must be copied over or created with `docker volume create` before the first start.
 
 ## Containers and the host's network access
 

@@ -5,6 +5,9 @@
     },
     "443": {
       "HTTPS": true
+    },
+    "11434": {
+      "TCPForward": "ollama:11434"
     }
   },
   "Web": {
