@@ -1,0 +1,77 @@
+services:
+
+  tailscale:
+    image: tailscale/tailscale:latest
+    environment:
+      - TS_USERSPACE=true
+      - TS_HOSTNAME=${CONF_HOSTNAME}
+      - TS_AUTH_KEY=${CONF_TS_KEY}
+      - TS_AUTH_ONCE=true
+      - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG}
+      - TS_STATE_DIR=/var/lib/tailscale
+      # Outbound proxy, used by ollama-fwd below to reach Ollama over the tailnet as this
+      # sidecar's own tag. Every container on this network can use it, so keep the network
+      # private to this stack.
+      - TS_OUTBOUND_HTTP_PROXY_LISTEN=:1055
+      - TS_SERVE_CONFIG=/config/serve.json
+    volumes:
+      - ../../docker-binds/openwebui/tailscale/state:/var/lib/tailscale
+      - ./tailscale/config:/config # for the serve.json config file
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - net
+    healthcheck:
+      test: tailscale status --peers=false --json | grep 'Online.*true'
+      start_period: 3s
+      interval: 1s
+      retries: 3
+    restart: unless-stopped
+
+  # Ollama runs on another Docker host, and its tailnet name cannot be resolved here. This
+  # container takes over that name on this network and passes each connection through the
+  # tailscale sidecar's HTTP proxy to port 443 of the real host. TLS is end-to-end: the
+  # certificate still belongs to the real host.
+  ollama-fwd:
+    image: alpine/socat:1.8.0.3
+    command:
+      - "TCP-LISTEN:443,fork,reuseaddr"
+      - "PROXY:tailscale:${CONF_OLLAMA_HOST:?set it in .env}:443,proxyport=1055"
+    networks:
+      net:
+        aliases:
+          - ${CONF_OLLAMA_HOST}
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    depends_on:
+      tailscale:
+        condition: service_healthy
+    restart: unless-stopped
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:latest
+    environment:
+      # Only used when the data volume is new. After that, the URL saved in the database wins:
+      # change it under Admin Panel > Settings > Connections.
+      - OLLAMA_BASE_URL=https://${CONF_OLLAMA_HOST}
+      - ENABLE_SIGNUP=false
+    volumes:
+      - open_webui_data:/app/backend/data
+    networks:
+      - net
+    depends_on:
+      ollama-fwd:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  # Created by the former "local-ai" project, hence the name. "external" makes compose
+  # stop with an error if the volume is missing, instead of starting with an empty one.
+  # On a new host without old data: docker volume create local-ai_open_webui_data
+  open_webui_data:
+    external: true
+    name: local-ai_open_webui_data
+
+networks:
+  net:
