@@ -176,8 +176,6 @@ The two stacks run on different hosts. Open WebUI calls Ollama at `https://<CONF
 
 Open WebUI saves the Ollama URL in its database, where it overrides `OLLAMA_BASE_URL`. If the hostname changes, also update it under Admin Panel > Settings > Connections.
 
-Both stacks came from a former `local-ai` project and still use its volumes, `local-ai_ollama_data` and `local-ai_open_webui_data`. They are declared `external`, so on a new host they must be copied over or created with `docker volume create` before the first start.
-
 ## Containers and the host's network access
 
 A container on a Docker bridge network can reach other tailnet machines through the host's own Tailscale connection, and it can reach anything on the home LAN. Tailscale sees the first kind of traffic as coming from the host, so a compromised container would inherit everything the host is allowed to reach. Each service therefore gets its own Tailscale sidecar, and the host blocks containers from using its tailnet connection or reaching the LAN. A third, optional block keeps containers from connecting to the host itself.

@@ -40,18 +40,13 @@ services:
       - OLLAMA_MAX_LOADED_MODELS=2
       - OLLAMA_MAX_QUEUE=4
     volumes:
-      - ollama_data:/root/.ollama
+      - data:/root/.ollama
     networks:
       - net
     restart: unless-stopped
 
 volumes:
-  # Created by the former "local-ai" project, hence the name. "external" makes compose
-  # stop with an error if the volume is missing, instead of starting with an empty one.
-  # On a new host without old data: docker volume create local-ai_ollama_data
-  ollama_data:
-    external: true
-    name: local-ai_ollama_data
+  data:
 
 networks:
   net:
