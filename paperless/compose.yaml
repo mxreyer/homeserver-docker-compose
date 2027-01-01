@@ -14,7 +14,7 @@ services:
       - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG}
       - TS_STATE_DIR=/var/lib/tailscale
       # Outbound HTTP(S) proxy for this app. Requests to tailnet names (for example
-      # https://ol250.<tailnet>.ts.net) reach the destination as this sidecar's own tag,
+      # https://<name>.<tailnet>.ts.net) reach the destination as this sidecar's own tag,
       # not through the Docker host, whose route to tailscale0 is blocked by the DOCKER-USER
       # rule. Every container on this network can use the proxy, so keep the network private
       # to the app.
@@ -60,18 +60,18 @@ services:
   # So this container takes over the Ollama hostname on the private "llm" network (only the
   # webserver is on it) and passes each connection through the tailscale sidecar's HTTP proxy
   # (port 1055) to the real host. TLS is end-to-end: the certificate still belongs to the
-  # real host, and this container cannot read the traffic. If the Ollama hostname or the
-  # sidecar proxy port changes, update both the alias and the PROXY: target below.
+  # real host, and this container cannot read the traffic. The hostname is set by
+  # CONF_OLLAMA_HOST in .env. If the sidecar proxy port changes, update proxyport below.
   ollama-fwd:
     image: alpine/socat:1.8.0.3      # check the current tag and pin it
     command:
       - "TCP-LISTEN:443,fork,reuseaddr"
-      - "PROXY:tailscale:ol250.sunfish-garibaldi.ts.net:443,proxyport=1055"
+      - "PROXY:tailscale:${CONF_OLLAMA_HOST:?set it in .env}:443,proxyport=1055"
     networks:
       net: {}                        # reaches the sidecar's proxy
       llm:
         aliases:
-          - ol250.sunfish-garibaldi.ts.net
+          - ${CONF_OLLAMA_HOST}
     security_opt:
       - no-new-privileges:true
     read_only: true
@@ -178,7 +178,7 @@ services:
       - TS_EXTRA_ARGS=--advertise-tags=tag:${CONF_TS_TAG_GPT}
       - TS_STATE_DIR=/var/lib/tailscale
       # Outbound HTTP(S) proxy for this app. Requests to tailnet names (for example
-      # https://ol250.<tailnet>.ts.net) reach the destination as this sidecar's own tag,
+      # https://<name>.<tailnet>.ts.net) reach the destination as this sidecar's own tag,
       # not through the Docker host, whose route to tailscale0 is blocked by the DOCKER-USER
       # rule. Every container on this network can use the proxy, so keep the network private
       # to the app.
