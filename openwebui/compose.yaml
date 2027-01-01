@@ -28,20 +28,19 @@ services:
       retries: 3
     restart: unless-stopped
 
-  # Ollama runs on another Docker host. This container answers to the name "ollama" on this
-  # network and passes each connection through the tailscale sidecar's HTTP proxy to port
-  # 11434 of the Ollama stack's tailnet node. The traffic is encrypted by Tailscale.
-  # Open WebUI stores the Ollama URL in its database, where it takes precedence over
-  # OLLAMA_BASE_URL. Keeping http://ollama:11434 valid means nothing has to change there.
+  # Ollama runs on another Docker host, and its tailnet name cannot be resolved here. This
+  # container takes over that name on this network and passes each connection through the
+  # tailscale sidecar's HTTP proxy to port 443 of the real host. TLS is end-to-end: the
+  # certificate still belongs to the real host.
   ollama-fwd:
     image: alpine/socat:1.8.0.3
     command:
-      - "TCP-LISTEN:11434,fork,reuseaddr"
-      - "PROXY:tailscale:${CONF_OLLAMA_HOST:?set it in .env}:11434,proxyport=1055"
+      - "TCP-LISTEN:443,fork,reuseaddr"
+      - "PROXY:tailscale:${CONF_OLLAMA_HOST:?set it in .env}:443,proxyport=1055"
     networks:
       net:
         aliases:
-          - ollama
+          - ${CONF_OLLAMA_HOST}
     security_opt:
       - no-new-privileges:true
     read_only: true
@@ -53,7 +52,9 @@ services:
   open-webui:
     image: ghcr.io/open-webui/open-webui:latest
     environment:
-      - OLLAMA_BASE_URL=http://ollama:11434 # the ollama-fwd container above
+      # Only used when the data volume is new. After that, the URL saved in the database wins:
+      # change it under Admin Panel > Settings > Connections.
+      - OLLAMA_BASE_URL=https://${CONF_OLLAMA_HOST}
       - ENABLE_SIGNUP=false
     volumes:
       - open_webui_data:/app/backend/data

@@ -172,7 +172,9 @@ Sidecar and app are separate containers on a shared Docker network, and `serve.j
 
 ### Open WebUI and Ollama
 
-The two stacks run on different hosts. In the `openwebui` stack, the `ollama-fwd` container answers to `http://ollama:11434` and forwards through the sidecar to port 11434 of the Ollama node (`CONF_OLLAMA_HOST`). The tailnet policy must allow Open WebUI's tag to reach Ollama's tag on `tcp:11434`. Other clients, such as Paperless, keep using Ollama's HTTPS address on port 443.
+The two stacks run on different hosts. Open WebUI calls Ollama at `https://<CONF_OLLAMA_HOST>`. In the `openwebui` stack, the `ollama-fwd` container answers to that name and forwards through the sidecar to port 443 of the Ollama node. The tailnet policy must allow Open WebUI's tag to reach Ollama's tag on `tcp:443`.
+
+Open WebUI saves the Ollama URL in its database, where it overrides `OLLAMA_BASE_URL`. If the hostname changes, also update it under Admin Panel > Settings > Connections.
 
 Both stacks came from a former `local-ai` project and still use its volumes, `local-ai_ollama_data` and `local-ai_open_webui_data`. They are declared `external`, so on a new host they must be copied over or created with `docker volume create` before the first start.
 
