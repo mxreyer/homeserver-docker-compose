@@ -7,9 +7,10 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ripgrep jq python3-venv \
  && rm -rf /var/lib/apt/lists/*
 
+# @opencode/cli is version 2; the older opencode-ai package is version 1.
 # Pinned on purpose. To update, change the version and run: docker compose up -d --build
-ARG OPENCODE_VERSION=1.19.6
-RUN npm install -g "opencode-ai@${OPENCODE_VERSION}"
+ARG OPENCODE_VERSION=2.7.0
+RUN npm install -g "@opencode/cli@${OPENCODE_VERSION}"
 
 # /etc/opencode is OpenCode's managed config: an opencode.json inside a project can't override it.
 COPY opencode.json /etc/opencode/opencode.json
