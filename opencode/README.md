@@ -1,6 +1,6 @@
 # OpenCode
 
-[OpenCode](https://opencode.ai) is a coding agent. This stack runs it in a sandbox on the Docker host, with models from the Ollama stack on the GPU host.
+[OpenCode](https://opencode.ai) (version 2) is a coding agent. This stack runs it in a sandbox on the Docker host, with models from the Ollama stack on the GPU host.
 
 ```
 you ── tailnet ── tailscale ── gateway ── opencode ── egress ── allowlisted hosts
@@ -56,10 +56,10 @@ What remains:
    docker compose up -d --build
    ```
 
-6. **Open** `https://<CONF_HOSTNAME>.<tailnet>.ts.net` and log in as `opencode` with `CONF_PASSWORD`. For the terminal interface instead:
+6. **Open** `https://<CONF_HOSTNAME>.<tailnet>.ts.net` click **Use password**, keep the server address as it is, and enter `CONF_PASSWORD`. The login page itself loads without a password, but everything behind it needs one. For the terminal interface instead:
 
    ```bash
-   docker compose exec opencode opencode attach http://localhost:4096
+   docker compose exec opencode opencode --server http://localhost:4096
    ```
 
 ## Check the sandbox
@@ -95,5 +95,5 @@ Don't run Git, build tools or an editor that runs project tasks directly in the 
 - **Model:** edit `CONF_MODEL` and `CONF_MODEL_CONTEXT` in `.env`, then `docker compose up -d`.
 - **Allowed hosts:** edit `egress-allowlist.txt`, then `docker compose restart egress`. `docker compose logs egress` shows refused hosts as `TCP_DENIED`.
 - **System packages and languages:** add them to the `Dockerfile`, then `docker compose up -d --build`. Language-level installs (`npm install`, a Python venv) work inside the workspace.
-- **OpenCode version:** change `OPENCODE_VERSION` in the `Dockerfile`, then rebuild. Its server has had remote code execution bugs, so keep it current.
+- **OpenCode version:** change `OPENCODE_VERSION` in the `Dockerfile`, then rebuild. Version 1's server had remote code execution bugs, so keep it current.
 - **Ask before running commands:** set `"bash": "ask"` after `"*": "allow"` in `opencode.json`, then rebuild.

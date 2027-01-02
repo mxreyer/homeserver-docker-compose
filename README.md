@@ -233,6 +233,13 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=-/usr/sbin/iptables -D DOCKER-USER -d 192.168.1.0/24 -j DROP
 ExecStart=/usr/sbin/iptables -I DOCKER-USER 2 -d 192.168.1.0/24 -j DROP
+# DNS on the router, placed before the DROP. Image builds and plain `docker run` need it.
+ExecStart=-/usr/sbin/iptables -D DOCKER-USER -d 192.168.1.1 -p udp --dport 53 -j ACCEPT
+ExecStart=-/usr/sbin/iptables -D DOCKER-USER -d 192.168.1.1 -p tcp --dport 53 -j ACCEPT
+ExecStart=/usr/sbin/iptables -I DOCKER-USER 2 -d 192.168.1.1 -p udp --dport 53 -j ACCEPT
+ExecStart=/usr/sbin/iptables -I DOCKER-USER 2 -d 192.168.1.1 -p tcp --dport 53 -j ACCEPT
+ExecStop=-/usr/sbin/iptables -D DOCKER-USER -d 192.168.1.1 -p udp --dport 53 -j ACCEPT
+ExecStop=-/usr/sbin/iptables -D DOCKER-USER -d 192.168.1.1 -p tcp --dport 53 -j ACCEPT
 # Exemption for one container network (fixed subnet), placed before the DROP:
 # ExecStart=-/usr/sbin/iptables -D DOCKER-USER -s 172.30.0.0/24 -d 192.168.1.0/24 -j ACCEPT
 # ExecStart=/usr/sbin/iptables -I DOCKER-USER 2 -s 172.30.0.0/24 -d 192.168.1.0/24 -j ACCEPT
@@ -245,7 +252,9 @@ WantedBy=multi-user.target
 
 Then run `sudo systemctl daemon-reload && sudo systemctl enable --now docker-no-lan.service`.
 
-`sudo iptables -L DOCKER-USER -n -v --line-numbers` must show ACCEPT established first, then any exemptions, before the DROP to `192.168.1.0/24`. The order of the two DROPs does not matter. `docker run --rm busybox nc -w3 -zv 192.168.1.1 80` must time out.
+`sudo iptables -L DOCKER-USER -n -v --line-numbers` must show ACCEPT established first, then the DNS rules and any exemptions, before the DROP to `192.168.1.0/24`. The order of the two DROPs does not matter. `docker run --rm busybox nc -w3 -zv 192.168.1.1 80` must time out, and `docker run --rm busybox nslookup deb.debian.org` must work.
+
+The DNS rules are for hosts whose DNS server is the router (`resolvectl status` shows it). Containers on the default bridge, which includes image builds, ask that server directly. Containers on Compose networks usually go through the host's resolver and work without them.
 
 A container that legitimately needs the LAN gets a fixed subnet in its compose network (`ipam: config: - subnet: 172.30.0.0/24`) and the three exemption lines uncommented with that subnet. Traffic to the host's own LAN address is not covered by this rule, but by the next one.
 

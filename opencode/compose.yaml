@@ -70,11 +70,10 @@ services:
     build: .
     init: true
     environment:
-      - OPENCODE_SERVER_PASSWORD=${CONF_PASSWORD:?set it in .env}
+      - OPENCODE_PASSWORD=${CONF_PASSWORD:?set it in .env}
       - CONF_MODEL=${CONF_MODEL:?set it in .env}
       - CONF_MODEL_CONTEXT=${CONF_MODEL_CONTEXT:-65536}
       - OPENCODE_DISABLE_MODELS_FETCH=1
-      - OPENCODE_DISABLE_LSP_DOWNLOAD=1
       - HTTPS_PROXY=http://egress:3128
       - HTTP_PROXY=http://egress:3128
       - https_proxy=http://egress:3128
